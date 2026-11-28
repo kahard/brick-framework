@@ -24,11 +24,14 @@ enum class HttpMethod : std::uint8_t
 /// request buffer and are valid only during IHttpHandler::handle().
 struct HttpRequest
 {
-    HttpMethod  method    = HttpMethod::other;
-    const char* path      = "";  ///< without the query, e.g. "/connect"
-    const char* query     = "";  ///< after '?', still URL-encoded; "" without one
-    const char* host      = "";  ///< the Host header without its port; "" without one
-    const char* body      = "";  ///< NUL-terminated, e.g. a URL-encoded form
+    HttpMethod  method       = HttpMethod::other;
+    const char* path         = "";  ///< without the query, e.g. "/connect"
+    const char* query        = "";  ///< after '?', still URL-encoded; "" without one
+    const char* host         = "";  ///< the Host header without its port; "" without one
+    const char* content_type = "";  ///< the Content-Type header; "" without one
+    /// NUL-terminated, e.g. a URL-encoded form; "" for a body taken by an
+    /// IHttpBodySink, whose size body_size still is.
+    const char* body      = "";
     std::size_t body_size = 0;
 };
 
@@ -64,12 +67,39 @@ private:
     bool        truncated_ = false;
 };
 
+/// Takes the body of a request too large for the server's request buffer (an
+/// uploaded file) piece by piece, as it arrives; see IHttpHandler::body_sink().
+class IHttpBodySink
+{
+public:
+    virtual ~IHttpBodySink() = default;
+
+    /// The next bytes of the body. taken says how many it kept: none means
+    /// come again (the server reads no more meanwhile). An error ends the
+    /// request.
+    virtual Status take(const std::uint8_t* data, std::size_t size, std::size_t& taken) = 0;
+    /// The request has ended: ok, the whole body was taken; timeout, neither
+    /// the client nor take() moved for HttpServer::kRequestTimeoutMs;
+    /// not_ready, the client went away (nothing is sent) or the server
+    /// stopped; otherwise what take() returned. Fill in the answer: without
+    /// one the client gets 200, 408 or 400.
+    virtual void finish(Status outcome, HttpResponse& response) = 0;
+};
+
 /// What a server answers; called from HttpServer::update().
 class IHttpHandler
 {
 public:
     virtual ~IHttpHandler()                                                 = default;
     virtual void handle(const HttpRequest& request, HttpResponse& response) = 0;
+    /// A request whose body does not fit the request buffer: who takes the
+    /// body, or nullptr to refuse it (413). The request's strings are valid
+    /// only during this call; its body is empty, body_size its length.
+    virtual IHttpBodySink* body_sink(const HttpRequest& request)
+    {
+        (void)request;
+        return nullptr;
+    }
 };
 
 /// Value of field name in a URL-encoded form ("ssid=My+Net&password=a%26b"),
@@ -80,11 +110,13 @@ bool http_form_value(const char* form, const char* name, char* value, std::size_
 /// Small HTTP/1.1 server for a device's own pages (e.g. Wi-Fi setup): one
 /// connection at a time, a request of up to the request buffer (headers and
 /// body), a response built whole in the response buffer and sent while
-/// update() runs. It never blocks; other connections wait in the listener.
+/// update() runs. A larger body goes to the handler's IHttpBodySink, a
+/// buffer at a time. It never blocks; other connections wait in the listener.
 class HttpServer final
 {
 public:
-    /// A client that sends its request slower than this is dropped.
+    /// A client that sends its request slower than this is dropped, and so is
+    /// one whose body an IHttpBodySink takes no more of for this long.
     static constexpr std::uint32_t kRequestTimeoutMs = 5000;
 
     HttpServer(interfaces::network::ITcpListener& listener, interfaces::time::ITimeProvider& time,
@@ -108,10 +140,14 @@ private:
     {
         idle,
         reading,
+        streaming,  ///< the body goes to sink_
         sending,
     };
 
     void read_();
+    void stream_();
+    /// The request with sink_ has ended: its answer goes out.
+    void end_stream_(Status outcome);
     void send_();
     /// true once the whole request is in the buffer; answers errors itself.
     bool complete_request_(HttpRequest& request);
@@ -127,6 +163,10 @@ private:
     char*                              response_;
     std::size_t                        response_capacity_;
     interfaces::network::ITcpSocket*   client_        = nullptr;
+    IHttpBodySink*                     sink_          = nullptr;
+    std::size_t                        body_left_     = 0;  ///< bytes of the body still to read
+    std::size_t                        pending_       = 0;  ///< read, not yet taken by sink_
+    std::size_t                        pending_at_    = 0;
     State                              state_         = State::idle;
     std::size_t                        received_      = 0;
     std::size_t                        response_size_ = 0;

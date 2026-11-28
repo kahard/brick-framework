@@ -158,6 +158,10 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   (`RemoteNetworkDevice` z `update` w konfiguracji), wyprzedzając jego zapis
   najwyżej o dwa pakiety, i podaje nazwę programu, który koprocesor
   uruchomił; test także na linii psującej bajty,
+- `HttpServer` przyjmuje treść większą niż bufor zapytania (np. wysyłany
+  plik) kawałkami: `IHttpHandler::body_sink()` wskazuje `IHttpBodySink`,
+  który bierze ją w tempie, w jakim nadąża (`take()`), i odpowiada po końcu
+  albo po przerwaniu (`finish()`); `HttpRequest::content_type`,
 
 ### Changed (wydajność grafiki, bez zmiany API)
 

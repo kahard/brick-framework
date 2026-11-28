@@ -216,6 +216,12 @@ Status HttpServer::start(std::uint16_t port)
 
 void HttpServer::stop()
 {
+    if (sink_ != nullptr)
+    {
+        HttpResponse unused(response_, response_capacity_);
+        sink_->finish(Status::not_ready, unused);
+        sink_ = nullptr;
+    }
     if (client_ != nullptr)
         client_->close();
     client_ = nullptr;
@@ -240,6 +246,8 @@ void HttpServer::update()
     }
     if (state_ == State::reading)
         read_();
+    if (state_ == State::streaming)
+        stream_();
     if (state_ == State::sending)
         send_();
 }
@@ -296,25 +304,27 @@ bool HttpServer::complete_request_(HttpRequest& request)
             answer_error_(431);
         return false;
     }
-    const std::size_t header_bytes = static_cast<std::size_t>(end_of_headers - request_) + 4;
-    std::size_t       body_size    = 0;
+    const std::size_t     header_bytes = static_cast<std::size_t>(end_of_headers - request_) + 4;
+    constexpr std::size_t kLargest     = static_cast<std::size_t>(-1) / 10U - 9U;
+    std::size_t           body_size    = 0;
     for (const char* line = std::strstr(request_, "\r\n") + 2; line < end_of_headers;
          line             = std::strstr(line, "\r\n") + 2)
         if (header_is(line, "content-length:"))
             for (const char* digit = skip_spaces(line + 15); *digit >= '0' && *digit <= '9'; ++digit)
-                body_size = body_size * 10 + static_cast<std::size_t>(*digit - '0');
-    if (body_size > request_capacity_ - 1 - header_bytes)
-    {
-        answer_error_(413);
-        return false;
-    }
-    if (received_ < header_bytes + body_size)
+                body_size = body_size <= kLargest ? body_size * 10 + static_cast<std::size_t>(*digit - '0') :
+                                                                static_cast<std::size_t>(-1);
+    // A body that does not fit is taken piece by piece, if the handler wants it.
+    const bool fits = body_size <= request_capacity_ - 1 - header_bytes;
+    if (fits && received_ < header_bytes + body_size)
         return false;
 
-    // The whole request is here: cut it into strings in place.
-    request_[header_bytes + body_size] = '\0';
-    request.body                       = request_ + header_bytes;
-    request.body_size                  = body_size;
+    // The head (and a body that fits) is here: cut it into strings in place.
+    if (fits)
+    {
+        request_[header_bytes + body_size] = '\0';
+        request.body                       = request_ + header_bytes;
+    }
+    request.body_size = body_size;
     for (char* line = std::strstr(request_, "\r\n") + 2; line < end_of_headers;)
     {
         char* const next = std::strstr(line, "\r\n");
@@ -325,6 +335,10 @@ bool HttpServer::complete_request_(HttpRequest& request)
             if (char* const port = std::strchr(host, ':'); port != nullptr)
                 *port = '\0';
             request.host = host;
+        }
+        else if (header_is(line, "content-type:"))
+        {
+            request.content_type = skip_spaces(line + 13);
         }
         line = next + 2;
     }
@@ -348,7 +362,102 @@ bool HttpServer::complete_request_(HttpRequest& request)
         *query        = '\0';
         request.query = query + 1;
     }
-    return true;
+    if (fits)
+        return true;
+
+    sink_ = handler_.body_sink(request);
+    if (sink_ == nullptr)
+    {
+        answer_error_(413);
+        return false;
+    }
+    // What came after the head is the start of the body; the buffer takes the
+    // rest a piece at a time.
+    pending_ = received_ - header_bytes < body_size ? received_ - header_bytes : body_size;
+    std::memmove(request_, request_ + header_bytes, pending_);
+    pending_at_ = 0;
+    body_left_  = body_size - pending_;
+    state_      = State::streaming;
+    timer_.start(kRequestTimeoutMs);
+    return false;
+}
+
+void HttpServer::stream_()
+{
+    for (;;)
+    {
+        if (pending_ > 0)
+        {
+            std::size_t  taken = 0;
+            const Status status =
+                sink_->take(reinterpret_cast<const std::uint8_t*>(request_ + pending_at_), pending_, taken);
+            if (!is_ok(status))
+            {
+                end_stream_(status);
+                return;
+            }
+            if (taken == 0)
+            {
+                if (timer_.expired())
+                    end_stream_(Status::timeout);
+                return;
+            }
+            taken = taken < pending_ ? taken : pending_;
+            pending_at_ += taken;
+            pending_ -= taken;
+            timer_.start(kRequestTimeoutMs);
+            continue;
+        }
+        if (body_left_ == 0)
+        {
+            end_stream_(Status::ok);
+            return;
+        }
+        std::size_t       count = 0;
+        const std::size_t room  = request_capacity_ - 1;
+        const Status      status =
+            client_->receive(reinterpret_cast<std::uint8_t*>(request_), body_left_ < room ? body_left_ : room, count);
+        if (is_ok(status) && count > 0)
+        {
+            pending_at_ = 0;
+            pending_    = count;
+            body_left_ -= count;
+            timer_.start(kRequestTimeoutMs);
+            continue;
+        }
+        if (status == Status::no_data || (is_ok(status) && count == 0))
+        {
+            if (timer_.expired())
+                end_stream_(Status::timeout);
+            return;
+        }
+        // The client went away before the end of the body: nobody to answer.
+        HttpResponse unused(response_, response_capacity_);
+        sink_->finish(Status::not_ready, unused);
+        sink_ = nullptr;
+        finish_();
+        return;
+    }
+}
+
+void HttpServer::end_stream_(Status outcome)
+{
+    HttpResponse response(response_, response_capacity_);
+    sink_->finish(outcome, response);
+    sink_ = nullptr;
+    if (!response.started())
+    {
+        const std::uint16_t code = is_ok(outcome) ? 200 : outcome == Status::timeout ? 408 : 400;
+        response.start(code, "text/plain").text(reason(code)).text("\n");
+    }
+    if (is_ok(outcome))
+        ++served_;
+    else
+        logger_.warning(kTag, "Request body ended: %s", to_string(outcome));
+    response_size_ = response.size();
+    sent_          = 0;
+    state_         = State::sending;
+    timer_.start(kRequestTimeoutMs);
 }
 
 void HttpServer::answer_error_(std::uint16_t status)

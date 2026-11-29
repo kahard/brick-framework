@@ -2,6 +2,27 @@
 
 Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 
+## [Unreleased]
+
+### Added
+
+- `brick::ui` (`libs/ui`, BRICK::Ui): początek własnej lekkiej biblioteki GUI
+  zamiast LVGL. `Canvas` rysuje w dowolnym oknie ekranu RGB565 (cały bufor
+  ramki, pas kilku wierszy, wiersze klatki wideo): zaokrąglone prostokąty z
+  wygładzonymi krawędziami (osobny promień dla każdego rogu), obrysy, miękkie
+  cienie, koła, gradienty z ditheringiem koloru i krycia, przyciemnianie,
+  maski a4/a8 barwione dowolnym kolorem, obrazy `rgb565` / `rgb565a8`, tekst
+  UTF-8 z wielokropkiem i wyrównaniem. Bez liczb zmiennoprzecinkowych i bez
+  sterty; scena rysowana pasami jest identyczna z rysowaną naraz. Ekran
+  480×480 z obrazem, przyciemnieniem, półprzezroczystym paskiem z cieniem,
+  tekstem i siedmioma ikonami: 1,8 ms na klatkę na PC (12 pasów po 40
+  wierszy), jeszcze niezmierzone na mikrokontrolerze,
+- `tools/assets/brick_ui_assets.py`: czcionki TrueType (także zmienne, z
+  grubością), ikony SVG (np. Lucide, z wybraną grubością linii) i PNG oraz
+  obrazy z pliku opisu TOML do jednego nagłówka C++; Inter 17 px z polskimi
+  znakami to 129 glifów i 7,9 KB, ikona 22 px w a4 to 242 B. Nowa zależność
+  narzędzi: `resvg-py`.
+
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 
 ### Changed (niekompatybilne z 0.2.x)

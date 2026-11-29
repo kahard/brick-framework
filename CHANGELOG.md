@@ -34,7 +34,17 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   constexpr przełączane w czasie pracy: Tonalny (domyślny), Szkło, Minimal.
   Na Cortex-M7 cała biblioteka to około 18 KB kodu, widżet 40 B RAM; na PC
   cały ekran 480×480 podglądu kamery rysuje się w 0,1–1,3 ms zależnie od
-  motywu, przesunięty suwak w 3–60 µs.
+  motywu, przesunięty suwak w 3–60 µs,
+- `brick::ui`: animacje (`Ui::tick()`, `Ui::animate()`, tablica 16 animacji
+  bez sterty) położenia, krycia, przewinięcia i własnej wartości widżetu,
+  krzywe Béziera liczone przy kompilacji (bez liczb zmiennoprzecinkowych w
+  programie), przejścia `slide_in` / `slide_out` / `fade_in` / `fade_out`
+  od dowolnej krawędzi, ruchy motywu (`ThemeMotion`); sprężynująca gałka
+  przełącznika i znacznik wyboru, bezwładność listy po rzucie palcem.
+  Przebieg podglądu kamery na PC (paski, pop-upy, lista z góry, opcje z
+  prawej, zmiana motywu) odświeża średnio 19% ekranu na klatkę, a każda
+  klatka rysowana z samych zmian jest identyczna z rysowaną od zera
+  (sprawdzają to testy).
 
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 

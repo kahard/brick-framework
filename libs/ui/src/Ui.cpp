@@ -97,6 +97,31 @@ Status Ui::poll(brick::interfaces::display::ITouchscreen& touchscreen)
     return Status::ok;
 }
 
+void Ui::tick(std::uint32_t now_ms)
+{
+    now_ms_ = now_ms;
+    animator_.tick(now_ms, listener_);
+}
+
+void Ui::animate(Widget& widget, Property property, std::int32_t target, Motion motion, AnimationEnd end,
+                 std::uint16_t delay_ms)
+{
+    animate_from(widget, property, Animator::value_of(widget, property), target, motion, end, delay_ms);
+}
+
+void Ui::animate_from(Widget& widget, Property property, std::int32_t from, std::int32_t target, Motion motion,
+                      AnimationEnd end, std::uint16_t delay_ms)
+{
+    if (widget.ui() != this || (motion.duration_ms == 0U && delay_ms == 0U))
+    {
+        animator_.cancel(widget, property);
+        Animator::apply(widget, property, target);
+        Animator::end(widget, end);
+        return;
+    }
+    (void)animator_.start(widget, property, from, target, motion, end, delay_ms, now_ms_);
+}
+
 void Ui::draw(const DrawContext& context)
 {
     if (background_)

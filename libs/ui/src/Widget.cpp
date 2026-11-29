@@ -50,6 +50,8 @@ void Widget::remove()
     if (parent == nullptr)
         return;
     invalidate();
+    if (Ui* const owner = ui(); owner != nullptr)
+        owner->forget_animations_(*this);
     Widget* before = nullptr;
     for (Widget* sibling = parent->first_; sibling != this; sibling = sibling->next_)
         before = sibling;
@@ -153,6 +155,15 @@ void Widget::invalidate()
 void Widget::invalidate(Rect part)
 {
     mark_(&part);
+}
+
+Ui* Widget::ui() const
+{
+    const Widget* top = this;
+    while (top->parent_ != nullptr)
+        top = top->parent_;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): only a Ui is a root
+    return top->has_(kRoot) ? const_cast<Ui*>(static_cast<const Ui*>(top)) : nullptr;
 }
 
 Rect Widget::screen_frame() const

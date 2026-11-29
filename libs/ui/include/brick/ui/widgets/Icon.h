@@ -18,6 +18,7 @@ public:
 
 protected:
     void draw(const DrawContext& context) override;
+    Rect reach(const Theme& theme, Rect area) const override;
 
 private:
     const Image* image_;

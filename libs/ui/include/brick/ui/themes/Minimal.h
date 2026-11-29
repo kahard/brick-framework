@@ -105,6 +105,13 @@ constexpr Theme minimal(const ThemeFonts& fonts)
     list.title_selected         = colors.accent;
     list.detail                 = colors.muted;
     list.mark                   = colors.accent;
+
+    // Quicker and without overshoot, like the lines it is made of.
+    theme.motion.fade   = { 150, Easing::ease_out };
+    theme.motion.bar    = { 200, Easing::ease_out };
+    theme.motion.page   = { 280, Easing::emphasized };
+    theme.motion.toggle = { 180, Easing::ease_out };
+    theme.motion.choice = { 220, Easing::ease_out };
     return theme;
 }
 

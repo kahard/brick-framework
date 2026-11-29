@@ -75,6 +75,9 @@ public:
     Rect screen_frame() const;
 
 protected:
+    /// The Ui it is in (shown or not); nullptr when it is in none.
+    Ui* ui() const;
+
     /// Draws it before its children; context.area is its frame on the screen.
     virtual void draw(const DrawContext& context) { (void)context; }
     /// Draws over its children.
@@ -121,8 +124,16 @@ protected:
     }
     /// The touch went to another widget or was called off: back to how it was.
     virtual Event cancel() { return Event::none; }
+    /// Takes a touch that starts on one of its children (a list still coasting
+    /// stops under the finger instead of clicking an item).
+    virtual bool catches_touch() const { return false; }
+
+    /// The value Property::value animates (a switch's knob).
+    virtual std::int32_t motion_value() const { return 0; }
+    virtual void         set_motion_value(std::int32_t value) { (void)value; }
 
 private:
+    friend class Animator;
     friend class TreeWalk;
     friend class TouchRouter;
     friend class Ui;

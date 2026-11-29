@@ -114,7 +114,13 @@ Widget* TouchRouter::find_(Widget& root, Point point)
             enabled = walk.enabled();
         }
     }
-    return enabled ? found : nullptr;
+    if (!enabled)
+        return nullptr;
+    // A parent may take touches that start on its children (a coasting list).
+    for (Widget* above = found->parent_; above != nullptr; above = above->parent_)
+        if (above->has_(Widget::kTouchable) && above->catches_touch())
+            return above;
+    return found;
 }
 
 Widget* TouchRouter::taker_(Widget& widget, DragAxis axis)

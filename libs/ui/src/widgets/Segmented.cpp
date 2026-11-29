@@ -2,6 +2,7 @@
 
 #include "brick/ui/Canvas.h"
 #include "brick/ui/Surface.h"
+#include "brick/ui/Ui.h"
 
 namespace brick::ui
 {
@@ -12,11 +13,25 @@ Segmented::Segmented(const char* const* labels, std::uint8_t count)
     set_touchable(true);
 }
 
-void Segmented::set_selected(std::uint8_t index)
+void Segmented::set_selected(std::uint8_t index, bool animated)
 {
     if (index >= count_ || index == selected_)
         return;
-    selected_ = index;
+    selected_                 = index;
+    Ui* const          ui     = this->ui();
+    const std::int32_t target = index * kSegment;
+    if (ui != nullptr)  // also stops a mark still moving
+        ui->animate(*this, Property::value, target, animated ? ui->theme().motion.choice : Motion{});
+    else
+        set_motion_value(target);
+    invalidate();  // the texts' colours
+}
+
+void Segmented::set_motion_value(std::int32_t value)
+{
+    if (value == mark_)
+        return;
+    mark_ = value;
     invalidate();
 }
 
@@ -28,7 +43,7 @@ void Segmented::draw(const DrawContext& context)
         return;
     const Rect         inner = context.area.inset(style.inset);
     const std::int32_t width = inner.w / count_;
-    const Rect         chosen{ static_cast<std::int16_t>(inner.x + selected_ * width), inner.y,
+    const Rect         chosen{ static_cast<std::int16_t>(inner.x + mark_ * width / kSegment), inner.y,
                        static_cast<std::int16_t>(width), inner.h };
     if (style.underline != 0U)
         draw_surface(
@@ -48,6 +63,14 @@ void Segmented::draw(const DrawContext& context)
                             context.opacity);
 }
 
+Rect Segmented::reach(const Theme& theme, Rect area) const
+{
+    // A springing mark may pass the first or the last choice by a little.
+    const std::int32_t past = area.w / (count_ != 0 ? count_ : 1) / 4;
+    return unite(surface_reach(theme.segmented.frame, area),
+                 Rect::from_edges(area.left() - past, area.top(), area.right() + past, area.bottom()));
+}
+
 Event Segmented::release(Point point, bool inside)
 {
     // The frame's inset (a few pixels) moves the borders between the choices
@@ -58,7 +81,7 @@ Event Segmented::release(Point point, bool inside)
     index              = index < 0 ? 0 : index >= count_ ? count_ - 1 : index;
     if (index == selected_)
         return Event::none;
-    set_selected(static_cast<std::uint8_t>(index));
+    set_selected(static_cast<std::uint8_t>(index), true);
     return Event::changed;
 }
 

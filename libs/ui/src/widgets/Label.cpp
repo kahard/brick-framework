@@ -32,6 +32,16 @@ void Label::set_align(Align align)
     invalidate();
 }
 
+Rect Label::reach(const Theme& theme, Rect area) const
+{
+    // A frame lower than the line: the text stands out above and below it.
+    const Font* const font = brick::ui::font(theme.fonts, style_);
+    if (font == nullptr || font->line_height <= area.h)
+        return area;
+    const std::int32_t top = area.top() + (area.h - font->line_height) / 2;
+    return Rect::from_edges(area.left(), top, area.right(), top + font->line_height);
+}
+
 void Label::draw(const DrawContext& context)
 {
     const Font* const font = brick::ui::font(context.theme.fonts, style_);

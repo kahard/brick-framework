@@ -5,11 +5,11 @@ that must stay cheap for the CPU: controls over a video stream, menus that
 slide, a screen that comes down from the top. It depends on the interfaces
 and core only (BRICK::Ui, `libs/ui`).
 
-Status: **stage 2 of 5**: drawing and assets, the widget tree with dirty
-rectangles and its outputs, touch, widgets and themes. Next: animations and
-screen transitions with a demo application, then the first layout on the
-boards with measured frame rates, then hardware paths (a second LTDC layer on
-the STM32H7, SSD1963 vertical scrolling).
+Status: **stage 3 of 5**: drawing and assets, the widget tree with dirty
+rectangles and its outputs, touch, widgets and themes, animations and screen
+transitions. Next: a demo application on the boards with measured frame
+rates, then hardware paths (a second LTDC layer on the STM32H7, SSD1963
+vertical scrolling).
 
 ## Drawing: `Canvas`
 
@@ -82,6 +82,35 @@ whoever follows that way (a list scrolls when a finger on one of its items
 moves up). The application hears clicks and changes through one
 `IEventListener`; `Widget::id()` tells the widgets apart.
 
+## Animations
+
+`Ui::tick(now_ms)`, once per round of the loop, moves the running animations
+on; each sets a property of a widget (`offset_x`, `offset_y`, `opacity`,
+`scroll_y`, or the widget's own `value`), which marks what to draw again.
+They live in a table of 16 in the `Ui`: nothing is allocated.
+
+```cpp
+ui.animate(widget, brick::ui::Property::offset_y, 0, theme.motion.page);   // from where it is
+ui.animate_from(row, brick::ui::Property::opacity, 0, 255, theme.motion.fade,
+                brick::ui::AnimationEnd::stay, 80 + index * 30);           // rows one after another
+brick::ui::slide_in(ui, list_page, brick::ui::Edge::top, theme.motion.page);  // the screen comes down
+brick::ui::slide_out(ui, options_page, brick::ui::Edge::right, theme.motion.page);
+brick::ui::fade_in(ui, scrim, theme.motion.fade);
+```
+
+A new animation of the same property starts from wherever the old one was,
+so a bar called back half way turns smoothly; `AnimationEnd::hide` hides a
+widget that slid or faded out, and the listener hears `Event::finished`. The
+curves (`Easing`: ease-out, ease-in-out, emphasized, overshoot, decelerate)
+are cubic Bézier tables of 33 points computed by the compiler: no floating
+point at run time. A theme has its movements (`ThemeMotion`: fade, bar, page,
+toggle, choice, coast); minimal is quicker and does not overshoot.
+
+The widgets use them too: a switch's knob and the mark of a `Segmented`
+spring over, a `ScrollView` lifted while moving coasts on and slows down, and
+a touch on a coasting list stops it instead of tapping the item under the
+finger.
+
 ## Outputs
 
 | Output | For |
@@ -112,11 +141,16 @@ about 25 KB.
 ## Cost
 
 Cortex-M7 (`-Os`): drawing 4.8 KB of code, the tree, touch and outputs 6.5 KB,
-all widgets 6.2 KB (an application links the ones it uses). A widget is
-40 bytes of RAM (a button 52), the `Ui` 168; a walk over the tree takes
-248 bytes of stack. On a PC a whole 480x480 screen of the camera viewer takes
-0.1 to 1.3 ms depending on the theme, a moved slider 3 to 60 microseconds (only
-its part is drawn); not yet measured on a microcontroller.
+animations 1.5 KB, all widgets 6.8 KB (an application links the ones it uses).
+A widget is 40 bytes of RAM (a button 52), the `Ui` with its animation table
+about 560; a walk over the tree takes 248 bytes of stack. On a PC a whole
+480x480 screen of the camera viewer takes 0.1 to 1.3 ms depending on the
+theme, a moved slider 3 to 60 microseconds (only its part is drawn). A
+scripted run of the camera viewer's screens (bars, pop-ups, a list coming
+down and coasting, options from the right, three themes switched) redraws
+19 % of the screen per frame on average; every frame drawn from its dirty
+parts equals the frame drawn whole (the tests check the same). Not yet
+measured on a microcontroller.
 
 ## Use
 
@@ -144,10 +178,13 @@ ui.set_listener(&controller);  // an IEventListener
 brick::ui::DisplayOutput output(display, band, second_band, band_pixels, true);
 for (;;)
 {
+    ui.tick(clock.millis());
     (void)ui.poll(touchscreen);
     (void)output.flush(ui, 100);
 }
 ```
 
 Tests: `tests/brick/brick_ui_tests.cpp` (drawing), `tests/brick/brick_ui_widget_tests.cpp`
-(tree, dirty parts, touch, outputs, themes), `tools/assets/test_brick_ui_assets.py`.
+(tree, dirty parts, touch, outputs, themes), `tests/brick/brick_ui_motion_tests.cpp`
+(curves, animations, transitions, coasting, dirty frames against whole ones),
+`tools/assets/test_brick_ui_assets.py`.

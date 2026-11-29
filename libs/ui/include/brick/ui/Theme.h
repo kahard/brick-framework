@@ -4,6 +4,7 @@
 
 #include "brick/ui/Color.h"
 #include "brick/ui/Font.h"
+#include "brick/ui/Motion.h"
 #include "brick/ui/Surface.h"
 
 namespace brick::ui
@@ -192,6 +193,8 @@ struct Theme
     SwitchStyle    toggle;
     SegmentedStyle segmented;
     ListStyle      list;
+
+    ThemeMotion motion;
 
     Alpha scrim    = 128;  ///< how much a Scrim darkens
     Alpha disabled = 97;   ///< opacity of a disabled widget

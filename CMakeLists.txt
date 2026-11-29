@@ -56,13 +56,16 @@ target_link_libraries(brick_core PUBLIC BRICK::Interfaces)
 
 # brick::ui: the framework's own light GUI (drawing, fonts, images, widgets).
 add_library(brick_ui STATIC
+    libs/ui/src/Animator.cpp
     libs/ui/src/Canvas.cpp
     libs/ui/src/DirtyRegion.cpp
     libs/ui/src/DisplayOutput.cpp
     libs/ui/src/Font.cpp
     libs/ui/src/FrameBufferOutput.cpp
+    libs/ui/src/Motion.cpp
     libs/ui/src/Surface.cpp
     libs/ui/src/TouchRouter.cpp
+    libs/ui/src/Transitions.cpp
     libs/ui/src/TreeWalk.cpp
     libs/ui/src/Ui.cpp
     libs/ui/src/Widget.cpp
@@ -200,6 +203,11 @@ if(BRICK_BUILD_TESTS)
   target_compile_options(brick_ui_widget_tests PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(brick_ui_widget_tests PRIVATE BRICK::Ui BRICK::Mocks)
   add_test(NAME brick_ui_widget_tests COMMAND brick_ui_widget_tests)
+  add_executable(brick_ui_motion_tests tests/brick/brick_ui_motion_tests.cpp)
+  target_compile_features(brick_ui_motion_tests PRIVATE cxx_std_17)
+  target_compile_options(brick_ui_motion_tests PRIVATE -Wall -Wextra -Werror)
+  target_link_libraries(brick_ui_motion_tests PRIVATE BRICK::Ui)
+  add_test(NAME brick_ui_motion_tests COMMAND brick_ui_motion_tests)
   if(BRICK_BUILD_PC)
     brick_add_simulator(brick_pc_tests tests/pc/pc_platform_tests.cpp)
     target_compile_options(brick_pc_tests PRIVATE -Wall -Wextra -Werror)

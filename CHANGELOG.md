@@ -162,6 +162,9 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   plik) kawałkami: `IHttpHandler::body_sink()` wskazuje `IHttpBodySink`,
   który bierze ją w tempie, w jakim nadąża (`take()`), i odpowiada po końcu
   albo po przerwaniu (`finish()`); `HttpRequest::content_type`,
+- dokumentacja: README opisuje funkcje, platformy i płytki (tabele), wersja
+  polska w `README.pl.md`, `CLAUDE.md` z mapą repozytoriów BRICK, miejscem
+  na kod, komendami i zasadami,
 
 ### Changed (wydajność grafiki, bez zmiany API)
 

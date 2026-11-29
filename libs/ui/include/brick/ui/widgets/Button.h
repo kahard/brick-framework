@@ -28,6 +28,7 @@ public:
 
     void set_role(ButtonRole role);
     void set_icon(const Image* icon);
+    /// The text is the application's: set it again after changing it in place.
     void set_text(const char* text);
     bool selected() const { return selected_; }
     void set_selected(bool selected);

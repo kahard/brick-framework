@@ -36,6 +36,8 @@ void Button::set_role(ButtonRole role)
 
 void Button::set_icon(const Image* icon)
 {
+    if (icon == icon_)
+        return;
     icon_ = icon;
     invalidate();
 }

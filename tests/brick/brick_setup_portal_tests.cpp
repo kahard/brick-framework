@@ -197,6 +197,171 @@ std::vector<std::uint8_t> dns_query(const char* name, std::uint16_t type, bool e
     return query;
 }
 
+/// Handler that takes large bodies through a sink, a few bytes at a time.
+class UploadHandler final : public brick::core::network::IHttpHandler, public brick::core::network::IHttpBodySink
+{
+public:
+    std::string body, path, content_type;
+    std::size_t announced  = 0;
+    std::size_t per_take   = 7;
+    int         idle_takes = 0;  ///< takes that keep nothing before each one that keeps
+    std::size_t fail_after = static_cast<std::size_t>(-1);
+    Status      outcome    = Status::busy;
+    int         finishes   = 0;
+    int         idle_left  = 0;
+    bool        want_body  = true;
+
+    void handle(const HttpRequest&, HttpResponse& response) override
+    {
+        response.start(200, "text/plain").text("small");
+    }
+
+    brick::core::network::IHttpBodySink* body_sink(const HttpRequest& request) override
+    {
+        path         = request.path;
+        content_type = request.content_type;
+        announced    = request.body_size;
+        assert(request.body[0] == '\0');
+        return want_body ? this : nullptr;
+    }
+
+    Status take(const std::uint8_t* data, std::size_t size, std::size_t& taken) override
+    {
+        taken = 0;
+        if (body.size() >= fail_after)
+            return Status::invalid_argument;
+        if (idle_left > 0)
+        {
+            --idle_left;
+            return Status::ok;
+        }
+        idle_left = idle_takes;
+        taken     = size < per_take ? size : per_take;
+        body.append(reinterpret_cast<const char*>(data), taken);
+        return Status::ok;
+    }
+
+    void finish(Status result, HttpResponse& response) override
+    {
+        outcome = result;
+        ++finishes;
+        if (result == Status::invalid_argument)
+            response.start(415, "text/plain").text("not this");
+        else if (is_ok(result))
+            response.start(200, "text/plain").text("took ").number(static_cast<long>(body.size()));
+    }
+};
+
+struct UploadRig
+{
+    FakeClock       clock;
+    RecordingLogger logger;
+    FakeTcpListener listener;
+    UploadHandler   handler;
+    char            request[256]{};
+    char            response[256]{};
+    HttpServer      server{ listener, clock, logger, handler, request, sizeof(request), response, sizeof(response) };
+
+    void serve(FakeTcpSocket& client, int updates)
+    {
+        listener.incoming.push_back(&client);
+        for (int index = 0; index < updates; ++index)
+        {
+            clock.now += 1;
+            server.update();
+        }
+    }
+};
+
+std::string upload_request(const std::string& body, const char* content_length = nullptr)
+{
+    return "POST /firmware HTTP/1.1\r\nHost: 10.0.0.2\r\nContent-Type: application/octet-stream\r\n"
+           "Content-Length: "
+           + (content_length != nullptr ? std::string(content_length) : std::to_string(body.size())) + "\r\n\r\n"
+           + body;
+}
+
+void test_http_server_streams_large_bodies()
+{
+    std::string body(3001, '\0');
+    for (std::size_t index = 0; index < body.size(); ++index)
+        body[index] = static_cast<char>(index * 7 + index / 251);
+
+    UploadRig rig;
+    assert(rig.server.start(80) == Status::ok);
+    FakeTcpSocket client;
+    client.response        = upload_request(body);
+    client.chunk_size      = 50;
+    client.stay_open       = true;
+    rig.handler.idle_takes = 2;  // the sink keeps up only every third call
+    rig.serve(client, 3000);
+    assert(rig.handler.path == "/firmware" && rig.handler.content_type == "application/octet-stream");
+    assert(rig.handler.announced == body.size() && rig.handler.body == body);
+    assert(rig.handler.finishes == 1 && rig.handler.outcome == Status::ok);
+    assert(starts_with(client.sent, "HTTP/1.1 200 ") && contains(client.sent, "took 3001"));
+    assert(client.closes == 1 && !rig.server.busy() && rig.server.served() == 1);
+
+    // A handler without a sink still refuses such a body.
+    rig.handler.want_body = false;
+    FakeTcpSocket refused;
+    refused.response  = upload_request(body);
+    refused.stay_open = true;
+    rig.serve(refused, 50);
+    assert(starts_with(refused.sent, "HTTP/1.1 413 ") && rig.handler.finishes == 1);
+}
+
+void test_http_server_body_sink_endings()
+{
+    const std::string body(2000, 'x');
+
+    // The sink refuses part way: its own answer goes out.
+    UploadRig rig;
+    assert(rig.server.start(80) == Status::ok);
+    rig.handler.per_take   = 300;
+    rig.handler.fail_after = 900;
+    FakeTcpSocket refused;
+    refused.response  = upload_request(body);
+    refused.stay_open = true;
+    rig.serve(refused, 200);
+    assert(rig.handler.outcome == Status::invalid_argument && starts_with(refused.sent, "HTTP/1.1 415 "));
+    assert(refused.closes == 1 && !rig.server.busy());
+
+    // The client goes away before the end: the sink hears it, nobody is answered.
+    UploadRig gone;
+    assert(gone.server.start(80) == Status::ok);
+    FakeTcpSocket leaving;
+    leaving.response = upload_request(body.substr(0, 500), "2000");
+    gone.serve(leaving, 400);
+    assert(gone.handler.outcome == Status::not_ready && gone.handler.finishes == 1);
+    assert(leaving.sent.empty() && leaving.closes == 1 && !gone.server.busy());
+
+    // A sink that stops taking: after the timeout the client gets 408.
+    UploadRig stuck;
+    assert(stuck.server.start(80) == Status::ok);
+    stuck.handler.fail_after = static_cast<std::size_t>(-1);
+    stuck.handler.idle_takes = 1000000;
+    FakeTcpSocket waiting;
+    waiting.response  = upload_request(body);
+    waiting.stay_open = true;
+    stuck.serve(waiting, 20);
+    assert(stuck.handler.finishes == 0 && stuck.server.busy());
+    stuck.clock.now += HttpServer::kRequestTimeoutMs;
+    stuck.server.update();
+    stuck.server.update();
+    assert(stuck.handler.outcome == Status::timeout && starts_with(waiting.sent, "HTTP/1.1 408 "));
+
+    // A server stopped in the middle tells the sink.
+    UploadRig stopped;
+    assert(stopped.server.start(80) == Status::ok);
+    stopped.handler.idle_takes = 1000000;
+    FakeTcpSocket cut;
+    cut.response  = upload_request(body);
+    cut.stay_open = true;
+    stopped.serve(cut, 10);
+    stopped.server.stop();
+    assert(stopped.handler.outcome == Status::not_ready && cut.closes == 1);
+}
+
 void test_captive_dns_answer()
 {
     using brick::core::network::captive_dns_answer;
@@ -392,6 +557,8 @@ int main()
     test_http_response();
     test_http_server_answers_get_and_post();
     test_http_server_rejects_large_requests();
+    test_http_server_streams_large_bodies();
+    test_http_server_body_sink_endings();
     test_captive_dns_answer();
     test_wifi_credential_store();
     test_wifi_setup_portal();

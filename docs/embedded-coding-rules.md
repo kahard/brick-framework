@@ -1,7 +1,7 @@
 # Embedded coding rules
 
 These rules apply to all code that runs on a microcontroller: `libs/core`,
-`libs/lvgl`, `libs/interfaces`, `boards/`, `platforms/` (except
+`libs/ui`, `libs/lvgl`, `libs/interfaces`, `boards/`, `platforms/` (except
 `platforms/pc`) and the application layer (`src/app`) of every test
 application. They do **not** apply to `platforms/pc`, `libs/mocks`, tests and
 host tools, which run on a desktop OS.
@@ -115,7 +115,7 @@ Use `brick::core::time::Timer` or
 
 ## 4. Layering
 
-**A1. The application layer includes only interfaces, core and LVGL. [checked: `layer-include`]**
+**A1. The application layer includes only interfaces, core, UI and LVGL. [checked: `layer-include`]**
 No `brick/platform/*`, `brick/boards/*`, `esp_*`, `driver/*`, `freertos/*`,
 `Arduino.h`, `stm32*`, HAL or OS headers in `src/app`. This is what makes a
 PC variant of every application possible; see

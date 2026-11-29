@@ -39,13 +39,8 @@ Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
     DirtyRegion parts = stale_[back];
     for (const Rect& area : ui.dirty())
         parts.add(area);
-    if (count > 1 && flipped_ && back == before_)
-    {
-        const Status waited = display_.wait_for_vsync(timeout_ms);
-        if (!is_ok(waited) && waited != Status::not_supported)
-            return waited;
-        flipped_ = false;
-    }
+    if (const Status waited = wait_for_buffer(timeout_ms); !is_ok(waited))
+        return waited;
     if (const Status status = frames_.get_frame_buffer(back, frame_); !is_ok(status))
         return status;
     for (const Rect& area : parts)
@@ -67,6 +62,18 @@ Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
     before_  = shown_;
     shown_   = back;
     flipped_ = true;
+    return Status::ok;
+}
+
+Status FrameBufferOutput::wait_for_buffer(std::uint32_t timeout_ms)
+{
+    const std::size_t count = frames_.frame_buffer_count() < kMaxBuffers ? frames_.frame_buffer_count() : kMaxBuffers;
+    if (count < 2 || !flipped_ || (shown_ + 1U) % count != before_)
+        return Status::ok;
+    const Status waited = display_.wait_for_vsync(timeout_ms);
+    if (!is_ok(waited) && waited != Status::not_supported)
+        return waited;
+    flipped_ = false;
     return Status::ok;
 }
 

@@ -832,6 +832,13 @@ void test_frame_buffer_output()
         assert(display.presents.back() == 1 && display.frames[1] == reference(scene.ui).pixels);
         // Nothing changed: nothing drawn, nothing shown.
         assert(output.flush(scene.ui, 100) == brick::Status::ok && display.presents.size() == 3);
+        // Waited for before the animations' time is taken: the flush then
+        // draws at once; waiting again costs nothing.
+        assert(output.wait_for_buffer(100) == brick::Status::ok && display.vsyncs == 3);
+        assert(output.wait_for_buffer(100) == brick::Status::ok && display.vsyncs == 3);
+        scene.slider.set_value(3);
+        assert(output.flush(scene.ui, 100) == brick::Status::ok && display.vsyncs == 3);
+        assert(display.frames[display.presents.back()] == reference(scene.ui).pixels);
     }
     // Three buffers: the one drawn into is never the one just left.
     {

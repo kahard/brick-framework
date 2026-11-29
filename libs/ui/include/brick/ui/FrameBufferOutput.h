@@ -41,6 +41,12 @@ public:
     /// until the last flush it waits for the display to leave it.
     Status flush(Ui& ui, std::uint32_t timeout_ms);
 
+    /// Waits until the buffer the next flush draws into is off the screen
+    /// (at once when it is). Called before Ui::tick(), the animations take
+    /// their time right before the frame is drawn: every frame shows the
+    /// moment it was drawn for, and movements go in even steps.
+    Status wait_for_buffer(std::uint32_t timeout_ms);
+
     /// The buffer on the screen.
     std::uint8_t shown() const { return shown_; }
 

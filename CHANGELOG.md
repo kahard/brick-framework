@@ -2,7 +2,7 @@
 
 Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 
-## [0.3.0] - kandydat 0.3.0-rc.2 (2026-11-01), przed testem sprzętowym
+## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 
 ### Changed (niekompatybilne z 0.2.x)
 

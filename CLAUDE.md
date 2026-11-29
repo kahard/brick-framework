@@ -24,9 +24,11 @@ framework first, then boards, public apps, private apps.
   needs a real user, ideally two.
 - `libs/core` (`brick::core::<area>`): portable logic. Depends on interfaces
   only: no ESP-IDF, Arduino, HAL, LVGL, OS headers.
-- `libs/ui` (`brick::ui`): the own light GUI (drawing, fonts, images; widgets
-  and animations to come). Depends on interfaces and core; fixed point only.
-  Its assets come from `tools/assets/brick_ui_assets.py` (TOML manifest).
+- `libs/ui` (`brick::ui`): the own light GUI (drawing, fonts, images, a widget
+  tree with dirty rectangles, touch, widgets, themes as constexpr data;
+  animations to come). Depends on interfaces and core; fixed point only.
+  `Widget` is the one base class outside the I<Name> rule (allowed in its
+  header). Its assets come from `tools/assets/brick_ui_assets.py`.
 - `libs/lvgl` (`brick::lvgl`): LVGL 9 adapters over the interfaces.
 - `platforms/<p>` (`brick::platform::esp32`, `::esp8266`, `::stm32::f1`,
   `::stm32::h7`, `::pc`): SDK-bound implementations. STM32 is split per

@@ -128,6 +128,37 @@ void test_anchors()
     assert(manual.frame() == rect(1, 2, 20, 10));
 }
 
+void test_built_before_shown()
+{
+    // A page built before it joins the Ui, with nothing laid out at its own
+    // level: what it holds is placed all the same; a hidden page shown later
+    // too.
+    Ui     ui(kTonal, kWidth, kHeight);
+    Box    page;
+    Widget badge;
+    page.set_frame(rect(0, 0, 100, 100));
+    badge.set_size(10, 10);
+    badge.set_anchor(Anchor::bottom_right);
+    page.add(badge);
+    ui.add(page);
+    ui.tick(16);
+    assert(badge.frame() == rect(90, 90, 10, 10));
+
+    Box    hidden;
+    Widget mark;
+    hidden.set_frame(rect(0, 0, 50, 50));
+    hidden.set_visible(false);
+    mark.set_size(10, 10);
+    hidden.add(mark);
+    ui.add(hidden);
+    ui.tick(32);
+    mark.set_anchor(Anchor::center);  // while hidden
+    ui.tick(48);
+    hidden.set_visible(true);
+    ui.tick(64);
+    assert(mark.frame() == rect(20, 20, 10, 10));
+}
+
 void test_rows()
 {
     Ui     ui(kTonal, kWidth, kHeight);
@@ -413,6 +444,7 @@ void test_divider_and_bar()
 int main()
 {
     test_anchors();
+    test_built_before_shown();
     test_rows();
     test_grow_and_fill();
     test_grid();

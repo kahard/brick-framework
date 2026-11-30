@@ -42,7 +42,9 @@ void Widget::add(Widget& child)
         first_ = &child;
     last_ = &child;
     child.invalidate();
-    child.relayout();
+    // Whatever it holds may have been arranged before it came into a Ui.
+    if (Ui* const owner = ui(); owner != nullptr)
+        owner->layout_due_ = true;
 }
 
 void Widget::remove()
@@ -193,9 +195,15 @@ void Widget::set_visible(bool visible)
     if (!visible)
         invalidate();
     set_(kVisible, visible);
-    if (visible)
-        invalidate();
-    relayout();
+    if (!visible)
+    {
+        relayout();
+        return;
+    }
+    invalidate();
+    // Hidden, it and what it holds were left out of the layouts.
+    if (Ui* const owner = ui(); owner != nullptr)
+        owner->layout_due_ = true;
 }
 
 void Widget::set_enabled(bool enabled)

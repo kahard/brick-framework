@@ -13,6 +13,8 @@
 #include "esp_attr.h"
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
+#include "esp_private/gdma.h"
+#include "esp_private/gdma_link.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -87,15 +89,30 @@ public:
     std::uint8_t frame_buffer_count() const override;
     Status       get_frame_buffer(std::uint8_t index, brick::interfaces::display::WritablePixelBuffer& buffer) override;
     Status       present_frame_buffer(std::uint8_t index) override;
-    /// CPU copies (brick/core/display/FrameBufferCopy.h).
+    /// With two or three frame buffers a GDMA channel copies in the
+    /// background, while the CPU goes on (wait_for_transfer_complete() waits
+    /// for it): pixels in internal RAM marked dma_capable, rows one after
+    /// another, and rows of the area that start and end on a cache line
+    /// (capabilities().dma_alignment_bytes, 64 B: 32 pixels). Other copies,
+    /// or all when the channel could not start, are made by the CPU before
+    /// the return (brick/core/display/FrameBufferCopy.h). A copy waits for
+    /// the one before.
     Status copy_to_frame_buffer(std::uint8_t index, brick::interfaces::display::DisplayRect area,
                                 const brick::interfaces::display::PixelBuffer& pixels) override;
+    /// A CPU copy, after a GDMA copy still running.
     Status copy_between_frame_buffers(std::uint8_t from, std::uint8_t to,
                                       brick::interfaces::display::DisplayRect area) override;
 
 private:
+    /// Rows of one GDMA copy (one link item each when they are narrower than
+    /// the screen); taller areas are copied in turns.
+    static constexpr std::uint32_t kCopyRows      = 64;
+    static constexpr std::uint32_t kCopyBurst     = 64;  ///< bytes; the most the PSRAM controller takes
+    static constexpr std::uint32_t kCopyTimeoutMs = 100;
+
     static bool IRAM_ATTR on_vsync_(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t* event_data,
                                     void* user_ctx);
+    static bool IRAM_ATTR on_copy_done_(gdma_channel_handle_t channel, gdma_event_data_t* event_data, void* user_ctx);
     Status                begin_spi_();
     Status                write_9bit_(std::uint16_t value);
     Status                send_command_(std::uint8_t command, const std::uint8_t* data, std::size_t length);
@@ -105,11 +122,32 @@ private:
     Status                create_rgb_panel_();
     void                  reset_panel_();
     void                  compute_frame_timing_();
+    Status                begin_copies_();
+    void                  end_copies_();
+    bool                  copies_by_dma_(const brick::interfaces::display::WritablePixelBuffer& frame,
+                                         brick::interfaces::display::DisplayRect                area,
+                                         const brick::interfaces::display::PixelBuffer&         pixels) const;
+    Status                copy_by_dma_(const brick::interfaces::display::WritablePixelBuffer& frame,
+                                       brick::interfaces::display::DisplayRect                area,
+                                       const brick::interfaces::display::PixelBuffer&         pixels);
+    Status start_copy_(std::uint8_t* target, std::size_t stride, std::size_t row_bytes, std::uint32_t rows,
+                       const std::uint8_t* source);
 
     St7701sRgbPanelConfig  config_;
     esp_lcd_panel_handle_t panel_           = nullptr;
     spi_device_handle_t    spi_device_      = nullptr;
     SemaphoreHandle_t      vsync_semaphore_ = nullptr;
+
+    // GDMA copies into the frame buffers (memory to memory): copy_alignment_
+    // is 0 while they are off, copying_ is set from the start of a copy until
+    // wait_for_transfer_complete() has seen its end.
+    gdma_channel_handle_t   copy_tx_        = nullptr;
+    gdma_channel_handle_t   copy_rx_        = nullptr;
+    gdma_link_list_handle_t copy_tx_list_   = nullptr;
+    gdma_link_list_handle_t copy_rx_list_   = nullptr;
+    SemaphoreHandle_t       copy_semaphore_ = nullptr;
+    std::size_t             copy_alignment_ = 0;
+    bool                    copying_        = false;
 
     // Page flips: last_vsync_us_ is the time of the last VSYNC (low 32 bits of
     // esp_timer_get_time(), set by the ISR); a flip less than late_flip_us_

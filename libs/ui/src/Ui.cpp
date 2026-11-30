@@ -53,20 +53,27 @@ void Ui::paint(Canvas& canvas)
     // A page part of the way in or out covers only part of what is drawn:
     // each strip on its own, so under the page nothing is drawn.
     std::array<Rect, kStrips> strips{};
-    const std::size_t         count = split_(target, strips);
+    std::size_t               cover = 0;
+    const std::size_t         count = split_(target, strips, cover);
+    if (count == 1)
+    {
+        paint_(canvas, target, cover);
+        return;
+    }
     for (std::size_t index = 0; index < count; ++index)
     {
         canvas.set_clip(strips[index]);
-        paint_(canvas, strips[index]);
+        paint_(canvas, strips[index], cover_(strips[index]));
     }
     canvas.set_clip(target);
 }
 
-std::size_t Ui::split_(Rect area, std::array<Rect, kStrips>& strips)
+std::size_t Ui::split_(Rect area, std::array<Rect, kStrips>& strips, std::size_t& cover)
 {
-    // The largest opaque part that spans all of the area's height (a page
-    // moved sideways) or width (moved up or down), above whatever covers all
-    // of it.
+    // The last widget that covers all of the area with opaque pixels, and
+    // above it the largest opaque part that spans all of its height (a page
+    // moved sideways) or width (moved up or down).
+    cover = 0;
     Rect         best{};
     std::int32_t best_pixels = 0;
     TreeWalk     walk(*this, area);
@@ -85,6 +92,7 @@ std::size_t Ui::split_(Rect area, std::array<Rect, kStrips>& strips)
             {
                 best        = seen;
                 best_pixels = tall && wide ? 0 : pixels;
+                cover       = tall && wide ? walk.index() : cover;
             }
     }
     // Small strips are not worth drawing what crosses them more than once.
@@ -106,10 +114,9 @@ std::size_t Ui::split_(Rect area, std::array<Rect, kStrips>& strips)
     return count;
 }
 
-void Ui::paint_(Canvas& canvas, Rect target)
+void Ui::paint_(Canvas& canvas, Rect target, std::size_t start)
 {
-    const std::size_t start   = cover_(target);
-    bool              reached = start == 0;
+    bool reached = start == 0;
     // The accent and the colour of Ink::content go down the tree: per depth,
     // what a widget there gives its children.
     std::array<Color, TreeWalk::kMaxDepth> accents{};

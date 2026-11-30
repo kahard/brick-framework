@@ -103,9 +103,11 @@ private:
     void forget_animations_(const Widget& subtree) { animator_.forget(subtree); }
 
     /// The strips to draw area in: area itself, or the strips around the
-    /// largest opaque widget across all of its height or width.
-    std::size_t split_(Rect area, std::array<Rect, kStrips>& strips);
-    void        paint_(Canvas& canvas, Rect target);
+    /// largest opaque widget across all of its height or width; cover as
+    /// cover_(area) gives it, in the same walk.
+    std::size_t split_(Rect area, std::array<Rect, kStrips>& strips, std::size_t& cover);
+    /// Draws target from the widget entered as start (0: the background).
+    void paint_(Canvas& canvas, Rect target, std::size_t start);
     /// The last widget entered that covers all of area with opaque pixels.
     std::size_t cover_(Rect area);
 

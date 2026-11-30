@@ -667,6 +667,11 @@ Status St7701sRgbDisplay::start_copy_(std::uint8_t* target, std::size_t stride, 
         copying_ = false;
         return to_status(err);
     }
+    // The copy and the panel's DMA share the PSRAM. Without bounce buffers a
+    // panel DMA left short of data loses its place for good: the picture
+    // shifts sideways a little more each time. Restarted at the next VSYNC,
+    // it is back in place a frame later at most.
+    (void)esp_lcd_rgb_panel_restart(panel_);
     return Status::ok;
 }
 

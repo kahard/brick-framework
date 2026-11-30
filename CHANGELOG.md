@@ -61,7 +61,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   `kAccent*`. Kolory widżetów jako `Paint` (rola z palety albo kolor stały),
   własny styl suwaka, własna czcionka etykiety, widżety `Divider` i `Bar`.
   Na Cortex-M7 (`-Os`) układ to 2,0 KB kodu, `Pressable` 0,9 KB; widżet ma
-  teraz 56 B RAM zamiast 40.
+  teraz 56 B RAM zamiast 40,
+- Lico: `FrameBufferOutput` z opcjonalnym drugim pasem: jeden pas się
+  rysuje, a drugi kopiuje w tym czasie DMA wyświetlacza. Obszary rysowane
+  przez pas są poszerzane do wyrównania, którego wymaga kopia
+  (`DisplayCapabilities::dma_alignment_bytes`).
 
 ### Changed
 
@@ -75,7 +79,19 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   zakrywa ona tylko część odświeżanego prostokąta: nieprzezroczysty widżet
   przez całą jego wysokość albo szerokość dzieli go na paski. Na ESP32-S3
   ekran z paletą kolorów w połowie drogi rysuje się w 15,1 ms zamiast
-  18,7 ms; prostokąty bez podziału kosztują tyle co wcześniej.
+  18,7 ms; prostokąty bez podziału kosztują tyle co wcześniej,
+- ESP32-S3 (ST7701S RGB): przy dwóch lub trzech buforach ramki i buforach
+  bounce `copy_to_frame_buffer()` kopiuje kanałem GDMA w tle zamiast `memcpy`
+  procesora (piksele w wewnętrznym RAM-ie DMA, wiersze obszaru wyrównane do
+  linii cache 64 B; pozostałe kopie dalej robi procesor). Cały ekran 480×480
+  przez `FrameBufferOutput` z dwoma pasami (z buforami bounce): strona
+  presetów 16,8 ms zamiast 25,7 ms, strona kolorów w połowie drogi 18,4 ms
+  zamiast 27,7 ms; najdłuższa klatka przy przesuwaniu i zmianie motywu
+  22,6 ms, więc każda mieści się w jednym odświeżeniu panelu (42 Hz, 23,7 ms).
+  Kopie obciążają PSRAM pełną prędkością, a DMA panelu czytające bufor ramki
+  wprost gubi wtedy dane i obraz przesuwa się w bok. Dlatego profil płytki
+  480×480 z dwoma buforami ma teraz bufory bounce (10 linii, ok. 6–7% CPU),
+  a bez nich sterownik kopiuje procesorem.
 
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 

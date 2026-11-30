@@ -179,7 +179,7 @@ finger.
 | Output | For |
 |---|---|
 | `DisplayOutput` | displays that take rectangles of pixels (SPI, SSD1963): each dirty part in bands of a buffer in fast memory; with two buffers one is drawn while the other goes out |
-| `FrameBufferOutput` | frame buffers (LTDC, RGB, MIPI-DSI): drawn in place, or in a band copied by the display's DMA engine; with two or three buffers each flush draws into one off the screen, which first catches up with what it missed |
+| `FrameBufferOutput` | frame buffers (LTDC, RGB, MIPI-DSI): drawn in place, or in a band copied by the display's DMA engine (with a second band, one is drawn while the other is copied); with two or three buffers each flush draws into one off the screen, which first catches up with what it missed |
 | `Ui::paint(canvas)` | any window: e.g. the rows of a video frame before they go to the frame buffer (`set_background(false)` draws only the widgets) |
 
 ## Themes

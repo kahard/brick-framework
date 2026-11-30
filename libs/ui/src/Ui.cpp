@@ -52,28 +52,30 @@ void Ui::paint(Canvas& canvas)
         return;
     // A page part of the way in or out covers only part of what is drawn:
     // each strip on its own, so under the page nothing is drawn.
-    std::array<Rect, kStrips> strips{};
-    std::size_t               cover = 0;
-    const std::size_t         count = split_(target, strips, cover);
+    std::array<Strip, kStrips> strips{};
+    const std::size_t          count = split_(target, strips);
     if (count == 1)
     {
-        paint_(canvas, target, cover);
+        paint_(canvas, target, strips[0].start);
         return;
     }
     for (std::size_t index = 0; index < count; ++index)
     {
-        canvas.set_clip(strips[index]);
-        paint_(canvas, strips[index], cover_(strips[index]));
+        canvas.set_clip(strips[index].area);
+        paint_(canvas, strips[index].area, strips[index].start);
     }
     canvas.set_clip(target);
 }
 
-std::size_t Ui::split_(Rect area, std::array<Rect, kStrips>& strips, std::size_t& cover)
+std::size_t Ui::split_(Rect area, std::array<Strip, kStrips>& strips)
 {
     // The last widget that covers all of the area with opaque pixels, and
     // above it the largest opaque part that spans all of its height (a page
-    // moved sideways) or width (moved up or down).
-    cover = 0;
+    // moved sideways) or width (moved up or down). The strip under that part
+    // is drawn from it, the others from the cover of the whole area (what
+    // may cover them more is not looked for).
+    Widget*      cover = nullptr;
+    Widget*      under = nullptr;
     Rect         best{};
     std::int32_t best_pixels = 0;
     TreeWalk     walk(*this, area);
@@ -92,31 +94,34 @@ std::size_t Ui::split_(Rect area, std::array<Rect, kStrips>& strips, std::size_t
             {
                 best        = seen;
                 best_pixels = tall && wide ? 0 : pixels;
-                cover       = tall && wide ? walk.index() : cover;
+                under       = &walk.widget();
+                cover       = tall && wide ? under : cover;
             }
     }
     // Small strips are not worth drawing what crosses them more than once.
-    strips[0] = area;
+    strips[0] = { area, cover };
     if (best_pixels == 0 || best_pixels * kStripShare < static_cast<std::int32_t>(area.w) * area.h)
         return 1;
-    const bool                      tall  = best.h == area.h;
-    const std::array<Rect, kStrips> parts = {
-        tall ? Rect::from_edges(area.left(), area.top(), best.left(), area.bottom()) :
-               Rect::from_edges(area.left(), area.top(), area.right(), best.top()),
-        best,
-        tall ? Rect::from_edges(best.right(), area.top(), area.right(), area.bottom()) :
-               Rect::from_edges(area.left(), best.bottom(), area.right(), area.bottom()),
+    const bool                       tall  = best.h == area.h;
+    const std::array<Strip, kStrips> parts = {
+        Strip{ tall ? Rect::from_edges(area.left(), area.top(), best.left(), area.bottom()) :
+                      Rect::from_edges(area.left(), area.top(), area.right(), best.top()),
+               cover },
+        Strip{ best, under },
+        Strip{ tall ? Rect::from_edges(best.right(), area.top(), area.right(), area.bottom()) :
+                      Rect::from_edges(area.left(), best.bottom(), area.right(), area.bottom()),
+               cover },
     };
     std::size_t count = 0;
-    for (const Rect& part : parts)
-        if (!part.empty())
+    for (const Strip& part : parts)
+        if (!part.area.empty())
             strips[count++] = part;
     return count;
 }
 
-void Ui::paint_(Canvas& canvas, Rect target, std::size_t start)
+void Ui::paint_(Canvas& canvas, Rect target, const Widget* start)
 {
-    bool reached = start == 0;
+    bool reached = start == nullptr;
     // The accent and the colour of Ink::content go down the tree: per depth,
     // what a widget there gives its children.
     std::array<Color, TreeWalk::kMaxDepth> accents{};
@@ -140,7 +145,7 @@ void Ui::paint_(Canvas& canvas, Rect target, std::size_t start)
             Color given     = content;
             contents[depth] = widget.content_ink(context, given) ? given : content;
         }
-        reached = reached || (entering && walk.index() == start);
+        reached = reached || (entering && &widget == start);
         if (!reached || !walk.clip().overlaps(widget.reach(*theme_, area)))
             continue;
         canvas.set_clip(walk.clip());
@@ -149,17 +154,6 @@ void Ui::paint_(Canvas& canvas, Rect target, std::size_t start)
         else
             widget.draw_over(context);
     }
-}
-
-std::size_t Ui::cover_(Rect area)
-{
-    std::size_t cover = 0;
-    TreeWalk    walk(*this, area);
-    while (walk.next())
-        if (walk.step() == TreeWalk::Step::enter && walk.opacity() == kOpaque && walk.enabled()
-            && intersect(walk.frame(), walk.clip()).contains(area) && walk.widget().opaque(*theme_))
-            cover = walk.index();
-    return cover;
 }
 
 void Ui::touch(const TouchPoint* points, std::size_t count)

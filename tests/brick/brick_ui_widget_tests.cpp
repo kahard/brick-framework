@@ -433,6 +433,14 @@ void test_paint()
     below.set_frame({ 0, 0, 64, 48 });
     cover.set_frame({ 20, 0, 40, 48 });
     ui.add(below);
+    // A container that cuts its child, before the cover: a walk of a clip
+    // beside it skips the child.
+    Probe group(hex(0x00FF00)), member(hex(0x00FF00));
+    group.set_frame({ 10, 8, 4, 4 });
+    member.set_frame({ 1, 1, 2, 2 });
+    group.set_clips(true);
+    group.add(member);
+    ui.add(group);
     ui.add(cover);
     Probe above(kWhite, 100);
     above.set_frame({ 25, 5, 5, 5 });
@@ -470,6 +478,7 @@ void test_paint()
     assert(stacked.at(2, 10) == hex(0x00FF00) && stacked.at(17, 32) == hex(0xFF0000));
     bar.remove();
     below.remove();
+    group.remove();
     cover.remove();
     above.remove();
 

@@ -102,14 +102,20 @@ private:
 
     void forget_animations_(const Widget& subtree) { animator_.forget(subtree); }
 
+    /// Part of the screen to draw, from start, which covers all of it with
+    /// opaque pixels (none: from the background). A widget, not its place
+    /// in a walk: a walk of another clip skips other children.
+    struct Strip
+    {
+        Rect          area;
+        const Widget* start = nullptr;
+    };
+
     /// The strips to draw area in: area itself, or the strips around the
-    /// largest opaque widget across all of its height or width; cover as
-    /// cover_(area) gives it, in the same walk.
-    std::size_t split_(Rect area, std::array<Rect, kStrips>& strips, std::size_t& cover);
-    /// Draws target from the widget entered as start (0: the background).
-    void paint_(Canvas& canvas, Rect target, std::size_t start);
-    /// The last widget entered that covers all of area with opaque pixels.
-    std::size_t cover_(Rect area);
+    /// largest opaque widget across all of its height or width.
+    std::size_t split_(Rect area, std::array<Strip, kStrips>& strips);
+    /// Draws target from start upwards (none: from the background).
+    void paint_(Canvas& canvas, Rect target, const Widget* start);
 
     const Theme*    theme_;
     DirtyRegion     dirty_;

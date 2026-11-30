@@ -89,9 +89,10 @@ public:
     std::uint8_t frame_buffer_count() const override;
     Status       get_frame_buffer(std::uint8_t index, brick::interfaces::display::WritablePixelBuffer& buffer) override;
     Status       present_frame_buffer(std::uint8_t index) override;
-    /// With two or three frame buffers a GDMA channel copies in the
-    /// background, while the CPU goes on (wait_for_transfer_complete() waits
-    /// for it): pixels in internal RAM marked dma_capable, rows one after
+    /// With two or three frame buffers and bounce buffers a GDMA channel
+    /// copies in the background, while the CPU goes on
+    /// (wait_for_transfer_complete() waits for it): pixels in internal RAM
+    /// marked dma_capable, rows one after
     /// another, and rows of the area that start and end on a cache line
     /// (capabilities().dma_alignment_bytes, 64 B: 32 pixels). Other copies,
     /// or all when the channel could not start, are made by the CPU before

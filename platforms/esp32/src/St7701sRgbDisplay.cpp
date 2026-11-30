@@ -210,10 +210,14 @@ bool IRAM_ATTR St7701sRgbDisplay::on_vsync_(esp_lcd_panel_handle_t              
 void St7701sRgbDisplay::compute_frame_timing_()
 {
     // The DMA reads up to two descriptors (4 KB each, about 8 lines of a
-    // 480-pixel RGB565 panel) ahead of the panel.
+    // 480-pixel RGB565 panel) ahead of the panel. With bounce buffers the
+    // buffer of the next frame is chosen when they are filled with its
+    // first lines, two bounce buffers ahead.
     constexpr std::uint64_t kReadAheadLines = 8;
     constexpr std::uint64_t kUsPerSecond    = 1000000;
-    const std::uint64_t     line_clocks     = static_cast<std::uint64_t>(config_.width) + config_.hsync_pulse_width
+    const std::uint64_t     read_ahead =
+        config_.bounce_buffer_lines > 0 ? 2ULL * config_.bounce_buffer_lines : kReadAheadLines;
+    const std::uint64_t line_clocks = static_cast<std::uint64_t>(config_.width) + config_.hsync_pulse_width
                                       + config_.hsync_back_porch + config_.hsync_front_porch;
     const std::uint64_t blank_lines =
         static_cast<std::uint64_t>(config_.vsync_pulse_width) + config_.vsync_back_porch + config_.vsync_front_porch;
@@ -222,8 +226,7 @@ void St7701sRgbDisplay::compute_frame_timing_()
     frame_period_us_ = static_cast<std::uint32_t>(line_clocks * frame_lines * kUsPerSecond / pixel_clock);
     // The whole blanking plus the read-ahead covers where the VSYNC event
     // falls in it.
-    late_flip_us_ =
-        static_cast<std::uint32_t>(line_clocks * (blank_lines + kReadAheadLines) * kUsPerSecond / pixel_clock);
+    late_flip_us_ = static_cast<std::uint32_t>(line_clocks * (blank_lines + read_ahead) * kUsPerSecond / pixel_clock);
 }
 
 Status St7701sRgbDisplay::begin_spi_()
@@ -471,12 +474,15 @@ Status St7701sRgbDisplay::begin_copies_()
     // Each row of a copied area starts and ends on a cache line: the cache is
     // written back and dropped there before the GDMA writes the PSRAM, and
     // nothing else of the line can be lost. One frame buffer is read by the
-    // panel while it is written: copied by the CPU through the cache.
+    // panel while it is written: copied by the CPU through the cache. The
+    // copies load the PSRAM at full speed: a panel DMA reading it directly
+    // (no bounce buffers) is then left short of data and the picture shifts
+    // sideways, so they need the bounce buffers.
     constexpr std::size_t kCacheLine         = CONFIG_ESP32S3_DATA_CACHE_LINE_SIZE;
     constexpr std::size_t kLinkItemAlignment = 4;     // GDMA_LL_AHB_DESC_ALIGNMENT
     constexpr std::size_t kMaxItemBytes      = 4032;  // 4095 per link item, aligned down to the burst
     const std::size_t     stride             = static_cast<std::size_t>(config_.width) * 2;
-    if (config_.frame_buffer_count < 2 || stride % kCacheLine != 0)
+    if (config_.frame_buffer_count < 2 || config_.bounce_buffer_lines == 0 || stride % kCacheLine != 0)
         return Status::not_supported;
     for (std::uint8_t index = 0; index < config_.frame_buffer_count; ++index)
     {
@@ -667,11 +673,6 @@ Status St7701sRgbDisplay::start_copy_(std::uint8_t* target, std::size_t stride, 
         copying_ = false;
         return to_status(err);
     }
-    // The copy and the panel's DMA share the PSRAM. Without bounce buffers a
-    // panel DMA left short of data loses its place for good: the picture
-    // shifts sideways a little more each time. Restarted at the next VSYNC,
-    // it is back in place a frame later at most.
-    (void)esp_lcd_rgb_panel_restart(panel_);
     return Status::ok;
 }
 

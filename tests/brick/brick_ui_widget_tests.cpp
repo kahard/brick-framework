@@ -86,7 +86,8 @@ public:
 
     int      draws = 0, overs = 0, drawn_at = 0, over_at = 0;
     Alpha    seen_opacity = 0;
-    DragAxis axis         = DragAxis::none;
+    Rect     drawn_in{};  // the canvas's clip of the last draw
+    DragAxis axis    = DragAxis::none;
     int      presses = 0, drags_seen = 0, releases = 0, cancels = 0;
     Point    last_point{};
     bool     last_inside = false;
@@ -97,6 +98,7 @@ protected:
         ++draws;
         drawn_at     = ++g_order;
         seen_opacity = context.opacity;
+        drawn_in     = context.canvas.clip();
         context.canvas.fill(context.area, color_, context.alpha(alpha_));
     }
     void draw_over(const DrawContext& context) override
@@ -444,6 +446,29 @@ void test_paint()
     Canvas across(&partly.at(10, 2), kWidth, Rect{ 10, 2, 20, 10 });
     ui.paint(across);
     assert(below.draws == 1);
+    // The cover spans all of that clip's height (a page part of the way in):
+    // the clip is drawn in strips, below only left of the cover.
+    assert(below.drawn_in == (Rect{ 10, 2, 10, 10 }) && cover.draws == 2 && above.draws == 2);
+    assert(across.clip() == (Rect{ 10, 2, 20, 10 }));
+    assert(partly.at(10, 2) == hex(0x00FF00) && partly.at(19, 11) == hex(0x00FF00));
+    assert(partly.at(20, 2) == hex(0x0000FF) && partly.at(29, 11) == hex(0x0000FF));
+    assert(partly.at(26, 6) == blend(hex(0x0000FF), kWhite, 100) && partly.at(30, 2) == 0x1234);
+    // Across all of the width (moved up or down): strips of rows.
+    Probe bar(hex(0xFF0000), kOpaque, true);
+    bar.set_frame({ 0, 30, 20, 18 });
+    ui.add(bar);
+    Screen stacked;
+    Canvas lower(&stacked.at(2, 20), kWidth, Rect{ 2, 20, 16, 20 });
+    ui.paint(lower);
+    assert(below.drawn_in == (Rect{ 2, 20, 16, 10 }) && bar.drawn_in == (Rect{ 2, 30, 16, 10 }));
+    assert(stacked.at(2, 20) == hex(0x00FF00) && stacked.at(17, 29) == hex(0x00FF00));
+    assert(stacked.at(2, 30) == hex(0xFF0000) && stacked.at(17, 39) == hex(0xFF0000));
+    // Too little of it covered (under a quarter): drawn at once.
+    Canvas edge(&stacked.at(2, 10), kWidth, Rect{ 2, 10, 16, 23 });
+    ui.paint(edge);
+    assert(below.drawn_in == (Rect{ 2, 10, 16, 23 }) && bar.drawn_in == (Rect{ 2, 10, 16, 23 }));
+    assert(stacked.at(2, 10) == hex(0x00FF00) && stacked.at(17, 32) == hex(0xFF0000));
+    bar.remove();
     below.remove();
     cover.remove();
     above.remove();

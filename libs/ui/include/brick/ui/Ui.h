@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -48,6 +49,8 @@ public:
 
     /// Draws what lies in the canvas's clip: from the topmost widget that
     /// covers all of it with opaque pixels, or from the background, upwards.
+    /// An opaque widget across all of the clip's height or width (a page part
+    /// of the way in) splits it: what it hides is not drawn either.
     void paint(Canvas& canvas);
 
     /// A sample of the touch screen: the first point that is down is the
@@ -91,9 +94,18 @@ private:
     friend class Widget;
 
     static constexpr std::size_t kTouchPoints = 5;
+    /// Strips a part of the screen is drawn in: before, under and after the
+    /// opaque widget across it.
+    static constexpr std::size_t kStrips = 3;
+    /// It must cover at least this share (1 / n) of the part to split it.
+    static constexpr std::int32_t kStripShare = 4;
 
     void forget_animations_(const Widget& subtree) { animator_.forget(subtree); }
 
+    /// The strips to draw area in: area itself, or the strips around the
+    /// largest opaque widget across all of its height or width.
+    std::size_t split_(Rect area, std::array<Rect, kStrips>& strips);
+    void        paint_(Canvas& canvas, Rect target);
     /// The last widget entered that covers all of area with opaque pixels.
     std::size_t cover_(Rect area);
 

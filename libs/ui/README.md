@@ -79,11 +79,13 @@ children added before it; its frame is relative to the parent's content.
 Every change marks the part of the screen to draw again (with the shadows);
 the parts are kept as a few rectangles (`DirtyRegion`). Drawing a part starts
 at the topmost widget that covers it with opaque pixels, so what lies under a
-page or an opaque bar costs nothing. A finger goes to the topmost touchable
-widget under it; once it moves further than a tap allows, the touch passes to
-whoever follows that way (a list scrolls when a finger on one of its items
-moves up). The application hears clicks and changes through one
-`IEventListener`; `Widget::id()` tells the widgets apart.
+page or an opaque bar costs nothing. A page part of the way in or out covers
+only some of the part: an opaque widget across all of its height or width
+splits it into strips, each drawn from its own cover. A finger goes to the
+topmost touchable widget under it; once it moves further than a tap allows,
+the touch passes to whoever follows that way (a list scrolls when a finger on
+one of its items moves up). The application hears clicks and changes through
+one `IEventListener`; `Widget::id()` tells the widgets apart.
 
 ## Layouts and containers
 

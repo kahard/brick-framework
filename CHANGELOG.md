@@ -63,6 +63,20 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   Na Cortex-M7 (`-Os`) układ to 2,0 KB kodu, `Pressable` 0,9 KB; widżet ma
   teraz 56 B RAM zamiast 40.
 
+### Changed
+
+- Lico: zaokrąglone kształty (prostokąty, obrysy, cienie, koła) liczą
+  pokrycie tylko w pikselach krawędzi, resztę wiersza wypełniają od razu;
+  piksele są takie same jak wcześniej (4000 losowych scen). Na ESP32-S3 cały
+  ekran 480×480 z dziewięcioma kołami 96 px rysuje się w 10,3 ms zamiast
+  29,3 ms, ekran z sześcioma kafelkami w 13,4 ms zamiast 20,2 ms (pasy
+  480×40, bez kopii do bufora ramki),
+- Lico: pod stroną wsuwaną albo zsuwaną nic się nie rysuje także wtedy, gdy
+  zakrywa ona tylko część odświeżanego prostokąta: nieprzezroczysty widżet
+  przez całą jego wysokość albo szerokość dzieli go na paski. Na ESP32-S3
+  ekran z paletą kolorów w połowie drogi rysuje się w 15,1 ms zamiast
+  18,7 ms; prostokąty bez podziału kosztują tyle co wcześniej.
+
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 
 ### Changed (niekompatybilne z 0.2.x)

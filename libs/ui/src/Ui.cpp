@@ -2,6 +2,7 @@
 
 #include <array>
 
+#include "brick/ui/LayoutPass.h"
 #include "brick/ui/TreeWalk.h"
 
 namespace brick::ui
@@ -20,6 +21,15 @@ void Ui::set_theme(const Theme& theme)
 {
     theme_ = &theme;
     add_dirty(frame());
+    layout_due_ = true;  // fonts and sizes of the new theme
+}
+
+void Ui::layout()
+{
+    if (!layout_due_)
+        return;
+    layout_due_ = false;
+    LayoutPass::run(*this, *theme_);
 }
 
 void Ui::set_background(bool shown)
@@ -42,18 +52,33 @@ void Ui::paint(Canvas& canvas)
         return;
     const std::size_t start   = cover_(target);
     bool              reached = start == 0;
-    TreeWalk          walk(*this, target);
+    // The accent and the colour of Ink::content go down the tree: per depth,
+    // what a widget there gives its children.
+    std::array<Color, TreeWalk::kMaxDepth> accents{};
+    std::array<Color, TreeWalk::kMaxDepth> contents{};
+    TreeWalk                               walk(*this, target);
     while (walk.next())
     {
-        const bool entering = walk.step() == TreeWalk::Step::enter;
-        reached             = reached || (entering && walk.index() == start);
-        Widget&    widget   = walk.widget();
-        const Rect area     = walk.frame();
+        const bool        entering = walk.step() == TreeWalk::Step::enter;
+        Widget&           widget   = walk.widget();
+        const Rect        area     = walk.frame();
+        const std::size_t depth    = walk.depth();
+        const Alpha       opacity  = walk.enabled() ? walk.opacity() : multiply(walk.opacity(), theme_->disabled);
+        const Color       content  = depth == 0 ? theme_->palette.text : contents[depth - 1];
+        if (entering)
+            accents[depth] = widget.has_(kAccent) ? widget.accent_ :
+                             depth == 0           ? theme_->palette.accent :
+                                                    accents[depth - 1];
+        const DrawContext context{ canvas, *theme_, area, opacity, accents[depth], content };
+        if (entering)
+        {
+            Color given     = content;
+            contents[depth] = widget.content_ink(context, given) ? given : content;
+        }
+        reached = reached || (entering && walk.index() == start);
         if (!reached || !walk.clip().overlaps(widget.reach(*theme_, area)))
             continue;
         canvas.set_clip(walk.clip());
-        const Alpha       opacity = walk.enabled() ? walk.opacity() : multiply(walk.opacity(), theme_->disabled);
-        const DrawContext context{ canvas, *theme_, area, opacity };
         if (entering)
             widget.draw(context);
         else
@@ -78,7 +103,7 @@ void Ui::touch(const TouchPoint* points, std::size_t count)
     for (std::size_t index = 0; index < count; ++index)
         if (points[index].state != TouchState::released)
         {
-            router_.down(*this, { points[index].x, points[index].y }, listener_);
+            router_.down(*this, { points[index].x, points[index].y }, now_ms_, listener_);
             return;
         }
     router_.up(listener_);
@@ -100,7 +125,9 @@ Status Ui::poll(brick::interfaces::display::ITouchscreen& touchscreen)
 void Ui::tick(std::uint32_t now_ms)
 {
     now_ms_ = now_ms;
+    router_.tick(now_ms, listener_);
     animator_.tick(now_ms, listener_);
+    layout();
 }
 
 void Ui::animate(Widget& widget, Property property, std::int32_t target, Motion motion, AnimationEnd end,

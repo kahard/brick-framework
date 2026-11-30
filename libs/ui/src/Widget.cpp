@@ -42,6 +42,7 @@ void Widget::add(Widget& child)
         first_ = &child;
     last_ = &child;
     child.invalidate();
+    child.relayout();
 }
 
 void Widget::remove()
@@ -50,6 +51,7 @@ void Widget::remove()
     if (parent == nullptr)
         return;
     invalidate();
+    relayout();
     if (Ui* const owner = ui(); owner != nullptr)
         owner->forget_animations_(*this);
     Widget* before = nullptr;
@@ -67,6 +69,16 @@ void Widget::remove()
 
 void Widget::set_frame(Rect frame)
 {
+    const bool resized = frame.w != own_.w || frame.h != own_.h;
+    own_               = { frame.w, frame.h };
+    if (frame == frame_ && !resized)
+        return;
+    place_(frame);
+    relayout();
+}
+
+void Widget::place_(Rect frame)
+{
     if (frame == frame_)
         return;
     invalidate();
@@ -74,9 +86,72 @@ void Widget::set_frame(Rect frame)
     invalidate();
 }
 
+void Widget::set_anchor(Anchor anchor, std::int32_t dx, std::int32_t dy)
+{
+    const bool was = laid_out_();
+    anchor_        = anchor;
+    anchor_dx_     = static_cast<std::int16_t>(dx);
+    anchor_dy_     = static_cast<std::int16_t>(dy);
+    if (was || laid_out_())
+        if (Ui* const owner = ui(); owner != nullptr)
+            owner->layout_due_ = true;
+}
+
+void Widget::set_sizing(Sizing width, Sizing height)
+{
+    const bool was = laid_out_();
+    sizing_ = static_cast<std::uint8_t>(static_cast<std::uint8_t>(width) | (static_cast<std::uint8_t>(height) << 2U));
+    if (was || laid_out_())
+        if (Ui* const owner = ui(); owner != nullptr)
+            owner->layout_due_ = true;
+}
+
+void Widget::set_grow(std::uint8_t grow)
+{
+    if (grow == grow_)
+        return;
+    grow_ = grow;
+    relayout();
+}
+
+void Widget::set_accent(Color accent)
+{
+    if (has_(kAccent) && accent == accent_)
+        return;
+    accent_ = accent;
+    set_(kAccent, true);
+    invalidate();
+}
+
+void Widget::clear_accent()
+{
+    if (!has_(kAccent))
+        return;
+    set_(kAccent, false);
+    invalidate();
+}
+
+void Widget::relayout()
+{
+    if (!laid_out_())
+        return;
+    if (Ui* const owner = ui(); owner != nullptr)
+        owner->layout_due_ = true;
+}
+
+bool Widget::laid_out_() const
+{
+    if (anchor_ != Anchor::none || sizing_ != 0U || arrangement() != nullptr)
+        return true;
+    if (parent_ == nullptr)
+        return false;
+    const Layout* const arrangement = parent_->arrangement();
+    return (arrangement != nullptr && arrangement->flow != Flow::none) || parent_->sizing_ != 0U;
+}
+
 void Widget::set_position(std::int32_t x, std::int32_t y)
 {
-    set_frame({ static_cast<std::int16_t>(x), static_cast<std::int16_t>(y), frame_.w, frame_.h });
+    set_frame({ static_cast<std::int16_t>(x), static_cast<std::int16_t>(y), own_.w, own_.h });
 }
 
 void Widget::set_size(std::int32_t width, std::int32_t height)
@@ -120,6 +195,7 @@ void Widget::set_visible(bool visible)
     set_(kVisible, visible);
     if (visible)
         invalidate();
+    relayout();
 }
 
 void Widget::set_enabled(bool enabled)

@@ -44,7 +44,24 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   Przebieg podglądu kamery na PC (paski, pop-upy, lista z góry, opcje z
   prawej, zmiana motywu) odświeża średnio 19% ekranu na klatkę, a każda
   klatka rysowana z samych zmian jest identyczna z rysowaną od zera
-  (sprawdzają to testy).
+  (sprawdzają to testy),
+- biblioteka GUI dostała nazwę **Lico** (w kodzie dalej `brick::ui`), a w niej
+  układy i kontenery: kotwice względem rodzica (9 punktów z przesunięciem,
+  jak `align` w LVGL), wiersze i kolumny z zawijaniem (`Layout`: odstępy,
+  rozkład wzdłuż i w poprzek linii, `space_evenly` itd.), rozmiar według
+  treści albo wypełniający rodzica, podział wolnego miejsca (`set_grow`).
+  Układ liczy się sam przed następną klatką, tylko po zmianie (dodanie,
+  ukrycie, tekst, rozmiar, motyw); ukryte widżety nie zajmują miejsca,
+  rozmiar ustawiony przez aplikację nie ginie po rozciągnięciu. Nowy
+  kontener `Pressable`: przycisk z dowolną zawartością (dotknięcie
+  któregokolwiek dziecka klika kontener; zaznaczanie, przełączanie,
+  przytrzymanie `Event::held`), dzieci z `Ink::content` przyjmują kolor jego
+  stanu. Akcent dziedziczony w dół drzewa (`set_accent`): kolor wybrany przez
+  użytkownika barwi etykiety, ikony, suwak i części powierzchni oznaczone
+  `kAccent*`. Kolory widżetów jako `Paint` (rola z palety albo kolor stały),
+  własny styl suwaka, własna czcionka etykiety, widżety `Divider` i `Bar`.
+  Na Cortex-M7 (`-Os`) układ to 2,0 KB kodu, `Pressable` 0,9 KB; widżet ma
+  teraz 56 B RAM zamiast 40.
 
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 

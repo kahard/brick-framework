@@ -50,9 +50,17 @@ void Box::set_surface(const Surface* surface)
     invalidate();
 }
 
+void Box::set_layout(const Layout* layout)
+{
+    if (layout == layout_)
+        return;
+    layout_ = layout;
+    relayout();
+}
+
 void Box::draw(const DrawContext& context)
 {
-    draw_surface(context.canvas, surface_(context.theme), context.area, context.opacity);
+    draw_surface(context.canvas, surface_(context.theme), context.area, context.opacity, context.accent);
 }
 
 Rect Box::reach(const Theme& theme, Rect area) const

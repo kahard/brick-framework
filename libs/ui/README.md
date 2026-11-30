@@ -1,6 +1,7 @@
-# BRICK UI (`brick::ui`)
+# Lico (`brick::ui`)
 
-The framework's own light GUI library, an alternative to LVGL for screens
+Lico (Polish for the face of a brick wall, the side one sees) is the
+framework's own light GUI library, an alternative to LVGL for screens
 that must stay cheap for the CPU: controls over a video stream, menus that
 slide, a screen that comes down from the top. It depends on the interfaces
 and core only (BRICK::Ui, `libs/ui`).
@@ -72,6 +73,8 @@ children added before it; its frame is relative to the parent's content.
 | `Switch`, `Segmented` | on/off; a row of choices (zoom 1x / 1.5x / 2x / 4x) |
 | `ListItem`, `ScrollView` | a row with an icon, a title, a detail and a mark; a list moved by the finger |
 | `Scrim`, `Shade` | darkens what is under a pop-up and takes its taps; the gradient behind a bar over a picture |
+| `Pressable` | a container that is a button: whatever it holds lies on its surface and a tap on any of it clicks it; selected, toggled, held |
+| `Divider`, `Bar` | a rule or a block of colour; a level filled from the left |
 
 Every change marks the part of the screen to draw again (with the shadows);
 the parts are kept as a few rectangles (`DirtyRegion`). Drawing a part starts
@@ -81,6 +84,64 @@ widget under it; once it moves further than a tap allows, the touch passes to
 whoever follows that way (a list scrolls when a finger on one of its items
 moves up). The application hears clicks and changes through one
 `IEventListener`; `Widget::id()` tells the widgets apart.
+
+## Layouts and containers
+
+A widget's frame may come from its parent instead of `set_frame()`. The `Ui`
+works the frames out before the next frame (`Ui::tick()` and the outputs call
+`Ui::layout()`), only after something they depend on changed: a widget added,
+shown or hidden, a text, a size, the theme. Hidden widgets take no room.
+
+- **Anchors**: `set_anchor(Anchor::right, -18, 0)` puts a widget 18 pixels
+  from the right edge of its parent's content, in the middle of its height;
+  nine anchors, as LVGL's `align`.
+- **Rows and columns**: a `Box` or a `Pressable` with a `Layout`
+  (`Flow::row`, `column`, `row_wrap`, `column_wrap`) places its children one
+  after another with a gap, spread along the line (`Justify::start`, `center`,
+  `end`, `space_between`, `space_around`, `space_evenly`) and across it
+  (`Cross::start`, `center`, `end`, `stretch`); wrapping flows start new lines
+  and spread the lines too. A child with an anchor floats over the flow (a
+  badge on a tile). Layouts are constexpr data, shared by every container that
+  looks alike: `row()`, `column()`, `grid()`, `padded()`.
+- **Sizes**: `set_sizing(Sizing::content, Sizing::content)` makes a label as
+  large as its text, an icon as its image, a container as what it holds;
+  `Sizing::fill` takes the parent's content (in a row: the room left);
+  `set_grow(n)` shares the room left in a line. A layout never keeps what it
+  gave: the size set by the application stays the starting point.
+
+```cpp
+// A preset tile: "Preset" on the left, a big number on the right; selected,
+// its outline and the number take its accent (the colour the user chose).
+static constexpr brick::ui::Layout kPresets = brick::ui::grid(8, 8);
+
+presets.set_layout(&kPresets);                       // a Box: rows that wrap
+tile.set_size(143, 92);
+caption.set_anchor(brick::ui::Anchor::left, 12, 0);
+number.set_anchor(brick::ui::Anchor::right, -18, 0);
+number.set_font(&fonts::kNunito48);
+number.set_ink(brick::ui::Ink::content);             // the tile's colour for its state
+caption.set_sizing(brick::ui::Sizing::content, brick::ui::Sizing::content);
+number.set_sizing(brick::ui::Sizing::content, brick::ui::Sizing::content);
+tile.add(caption);
+tile.add(number);
+tile.set_accent(brick::ui::hex(0x39D19C));
+presets.add(tile);
+```
+
+`Pressable` is how buttons with more than an icon and a text are built: a tap
+anywhere on it clicks it (its children take no touch), `set_toggles()` makes
+it switch on and off, `set_holds()` turns a finger held still for
+`TouchRouter::kHoldMs` into `Event::held` instead of a click. Its look is a
+`TileStyle` (the theme's `tile`, or its own): a surface for each state and the
+colour its children with `Ink::content` take in that state, so the whole tile
+lights up together.
+
+**Accent**: `set_accent(color)` on any widget colours it and everything it
+holds: `Ink::accent` of labels and icons, the fill and knob of a slider, and
+the parts of surfaces marked `kAccentFill`, `kAccentStroke`, `kAccentShadow`.
+Without one, the palette's accent is used. Colours of widgets are `Paint`s: a
+role of the palette (resolved when drawing, so a theme change follows) or
+`Paint::fixed(color)`.
 
 ## Animations
 
@@ -141,9 +202,11 @@ about 25 KB.
 ## Cost
 
 Cortex-M7 (`-Os`): drawing 4.8 KB of code, the tree, touch and outputs 6.5 KB,
-animations 1.5 KB, all widgets 6.8 KB (an application links the ones it uses).
-A widget is 40 bytes of RAM (a button 52), the `Ui` with its animation table
-about 560; a walk over the tree takes 248 bytes of stack. On a PC a whole
+animations 1.5 KB, layouts 2.0 KB, all widgets 8.8 KB (an application links
+the ones it uses; `Pressable` is 0.9 KB). A widget is 56 bytes of RAM (a
+label 72, a button or a pressable 68), the `Ui` with its animation table 580;
+a walk over the tree takes 248 bytes of stack, a layout pass none beyond a
+few locals (it walks the tree by its links). On a PC a whole
 480x480 screen of the camera viewer takes 0.1 to 1.3 ms depending on the
 theme, a moved slider 3 to 60 microseconds (only its part is drawn). A
 scripted run of the camera viewer's screens (bars, pop-ups, a list coming

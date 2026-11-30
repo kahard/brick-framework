@@ -19,6 +19,7 @@ FrameBufferOutput::FrameBufferOutput(brick::interfaces::display::IFrameBufferDis
 
 Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
 {
+    ui.layout();
     const std::size_t count = frames_.frame_buffer_count() < kMaxBuffers ? frames_.frame_buffer_count() : kMaxBuffers;
     if (count == 0)
         return Status::not_ready;

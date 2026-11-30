@@ -17,6 +17,7 @@ DisplayOutput::DisplayOutput(brick::interfaces::display::IDisplayDevice& display
 
 Status DisplayOutput::flush(Ui& ui, std::uint32_t timeout_ms)
 {
+    ui.layout();
     if (bands_[0] == nullptr || band_pixels_ < static_cast<std::size_t>(ui.frame().w))
         return Status::invalid_argument;
     current_      = 0;

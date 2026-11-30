@@ -24,9 +24,10 @@ framework first, then boards, public apps, private apps.
   needs a real user, ideally two.
 - `libs/core` (`brick::core::<area>`): portable logic. Depends on interfaces
   only: no ESP-IDF, Arduino, HAL, LVGL, OS headers.
-- `libs/ui` (`brick::ui`): the own light GUI (drawing, fonts, images, a widget
-  tree with dirty rectangles, touch, widgets, themes as constexpr data,
-  animations). Depends on interfaces and core; fixed point only.
+- `libs/ui` (`brick::ui`, named Lico): the own light GUI (drawing, fonts,
+  images, a widget tree with dirty rectangles, layouts, touch, widgets,
+  themes as constexpr data, animations). Depends on interfaces and core;
+  fixed point only. It replaces LVGL from 0.4.0 (0.3.0 is the last with it).
   `Widget` is the one base class outside the I<Name> rule (allowed in its
   header). Its assets come from `tools/assets/brick_ui_assets.py`.
 - `libs/lvgl` (`brick::lvgl`): LVGL 9 adapters over the interfaces.

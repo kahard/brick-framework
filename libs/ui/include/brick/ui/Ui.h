@@ -37,6 +37,10 @@ public:
     void set_background(bool shown);
     void set_listener(IEventListener* listener) { listener_ = listener; }
 
+    /// Works out the frames that come from layouts, if anything they depend
+    /// on changed (tick() and the outputs call it; see LayoutPass).
+    void layout();
+
     /// Part of the screen to draw again (Widget::invalidate() comes here).
     void               add_dirty(Rect area);
     const DirtyRegion& dirty() const { return dirty_; }
@@ -55,8 +59,9 @@ public:
     void cancel_touch() { router_.cancel(listener_); }
     bool touching() const { return router_.active(); }
 
-    /// Moves the animations on to now_ms (every round of the loop, before
-    /// the output draws).
+    /// Moves the animations on to now_ms and lays out what changed (every
+    /// round of the loop, before the output draws); a finger held still long
+    /// enough holds what it is on (Event::held).
     void          tick(std::uint32_t now_ms);
     std::uint32_t now() const { return now_ms_; }
 
@@ -99,6 +104,7 @@ private:
     IEventListener* listener_   = nullptr;
     std::uint32_t   now_ms_     = 0;
     bool            background_ = true;
+    bool            layout_due_ = false;
 };
 
 }  // namespace brick::ui

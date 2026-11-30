@@ -18,14 +18,19 @@ class Widget;
 /// finger on one of its items moves up; the item is told cancel()), else
 /// the widget again if it follows any way. Without one the widget stays
 /// pressed while the finger is on it and is clicked if it is lifted there.
+/// A finger that stays still on it for kHoldMs holds it (Widget::hold()).
 class TouchRouter final
 {
 public:
     /// Further than this (in pixels, either way) a touch is no tap.
     static constexpr std::int32_t kSlopPixels = 10;
+    /// A finger still on a widget this long holds it.
+    static constexpr std::uint32_t kHoldMs = 600;
 
     /// The finger is on the screen at point: just pressed or moved.
-    void down(Widget& root, Point point, IEventListener* listener);
+    void down(Widget& root, Point point, std::uint32_t now_ms, IEventListener* listener);
+    /// Time passes (Ui::tick()).
+    void tick(std::uint32_t now_ms, IEventListener* listener);
     /// The finger was lifted.
     void up(IEventListener* listener);
     /// The touch is called off: what it pressed is not clicked.
@@ -49,10 +54,12 @@ private:
     static Point   local_(const Widget& widget, Point point);
     static void    emit_(Widget& widget, Event event, IEventListener* listener);
 
-    Widget* target_ = nullptr;
-    Point   start_  = {};
-    Point   last_   = {};
-    Phase   phase_  = Phase::idle;
+    Widget*       target_     = nullptr;
+    Point         start_      = {};
+    Point         last_       = {};
+    std::uint32_t pressed_at_ = 0;
+    Phase         phase_      = Phase::idle;
+    bool          held_       = false;
 };
 
 }  // namespace brick::ui

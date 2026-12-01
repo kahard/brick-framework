@@ -65,7 +65,13 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 - Lico: `FrameBufferOutput` z opcjonalnym drugim pasem: jeden pas się
   rysuje, a drugi kopiuje w tym czasie DMA wyświetlacza. Obszary rysowane
   przez pas są poszerzane do wyrównania, którego wymaga kopia
-  (`DisplayCapabilities::dma_alignment_bytes`).
+  (`DisplayCapabilities::dma_alignment_bytes`),
+- STM32H7: host USB z klasą pamięci masowej (`Stm32UsbHost`) i system plików
+  FAT na pendrivie przez FatFs (`Stm32UsbFileSystem`, `IRemovableFileSystem`)
+  na rdzeniu OTG HS z wbudowanym PHY full-speed (PB14/PB15). Zegar 48 MHz
+  daje PLL3 Q, które `LtdcDisplay` teraz włącza razem z zegarem pikseli.
+  ST-1656: pendrive w gnieździe micro-USB zamontowany, 256 B zapisane i
+  odczytane w 60 ms.
 
 ### Changed
 

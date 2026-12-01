@@ -230,6 +230,13 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   OK i zostawia własny, otwarty hotspot `ESP_xxxxxx`); `EspWifiAccessPoint`
   sprawdza teraz ustawienia po zapisie, taki hotspot zamyka i zwraca
   `not_supported`, zamiast zostawić otwartą stronę konfiguracji,
+- ESP32 (widziane na CYD i na ESP32-S2, koprocesorze ST-1656): hotspot
+  włączony przy działającej stacji Wi-Fi zostawał w stanie `down`.
+  Ustawienia hotspotu restartują go (`AP_STOP`, `AP_START`), a drugie
+  `AP_START` było pomijane. Adres hotspotu był wtedy niedostępny (0.0.0.0),
+  a strona konfiguracji Wi-Fi nie uruchamiała swojego DNS-a
+  przechwytującego. `EspWifiAccessPoint` pamięta teraz, że hotspot ma
+  działać, od `start()` do `stop()`,
 - ILI9341: oczekiwanie na transfer SPI ma limit czasu, a kolejkowane
   deskryptory SPI nie leżą już na stosie (po błędzie DMA czytał nadpisaną pamięć),
 - GT911: flaga nowej próbki jest czyszczona po odczycie punktów,

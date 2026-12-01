@@ -5,11 +5,11 @@ that must stay cheap for the CPU: controls over a video stream, menus that
 slide, a screen that comes down from the top. It depends on the interfaces
 and core only (BRICK::Ui, `libs/ui`).
 
-Status: **stage 1 of 5**, drawing and assets. Next: the widget tree and the
-renderer with dirty rectangles (bands for SPI and SSD1963 panels, frame
-buffers, an overlay drawn into the rows of a video frame), touch, widgets and
-themes, then animations and screen transitions, then hardware paths (a second
-LTDC layer on the STM32H7, SSD1963 vertical scrolling).
+Status: **stage 3 of 5**: drawing and assets, the widget tree with dirty
+rectangles and its outputs, touch, widgets and themes, animations and screen
+transitions. Next: a demo application on the boards with measured frame
+rates, then hardware paths (a second LTDC layer on the STM32H7, SSD1963
+vertical scrolling).
 
 ## Drawing: `Canvas`
 
@@ -53,16 +53,138 @@ from a TOML manifest: TrueType fonts (variable ones with a weight), SVG icons
 For scale: Inter at 17 px with ASCII, Polish letters and typographic marks is
 129 glyphs and 7.9 KB; a 22 px icon in `a4` is 242 bytes.
 
+## Widgets
+
+A `Ui` is the screen: the root of a tree of widgets the application owns
+(static objects or members; nothing is allocated, and every walk over the tree
+is a loop, not recursion). A widget is drawn over its parent and over the
+children added before it; its frame is relative to the parent's content.
+`set_offset()` moves a widget with all it holds without touching its frame
+(what animations will change), `set_opacity()` fades it with its children,
+`set_enabled(false)` dims it and takes the touch away.
+
+| Widget | What it is |
+|---|---|
+| `Box` | a surface of the theme (page, bar, sheet, card, pop-up, badge) or an invisible group |
+| `Label`, `Icon` | one line of text with an ellipsis; an icon in a colour of the theme |
+| `Button` | icon, text or both: an icon button, the primary one, a tonal one; can toggle |
+| `Slider` | a value along a track; dragged, or showing progress |
+| `Switch`, `Segmented` | on/off; a row of choices (zoom 1x / 1.5x / 2x / 4x) |
+| `ListItem`, `ScrollView` | a row with an icon, a title, a detail and a mark; a list moved by the finger |
+| `Scrim`, `Shade` | darkens what is under a pop-up and takes its taps; the gradient behind a bar over a picture |
+
+Every change marks the part of the screen to draw again (with the shadows);
+the parts are kept as a few rectangles (`DirtyRegion`). Drawing a part starts
+at the topmost widget that covers it with opaque pixels, so what lies under a
+page or an opaque bar costs nothing. A finger goes to the topmost touchable
+widget under it; once it moves further than a tap allows, the touch passes to
+whoever follows that way (a list scrolls when a finger on one of its items
+moves up). The application hears clicks and changes through one
+`IEventListener`; `Widget::id()` tells the widgets apart.
+
+## Animations
+
+`Ui::tick(now_ms)`, once per round of the loop, moves the running animations
+on; each sets a property of a widget (`offset_x`, `offset_y`, `opacity`,
+`scroll_y`, or the widget's own `value`), which marks what to draw again.
+They live in a table of 16 in the `Ui`: nothing is allocated.
+
+```cpp
+ui.animate(widget, brick::ui::Property::offset_y, 0, theme.motion.page);   // from where it is
+ui.animate_from(row, brick::ui::Property::opacity, 0, 255, theme.motion.fade,
+                brick::ui::AnimationEnd::stay, 80 + index * 30);           // rows one after another
+brick::ui::slide_in(ui, list_page, brick::ui::Edge::top, theme.motion.page);  // the screen comes down
+brick::ui::slide_out(ui, options_page, brick::ui::Edge::right, theme.motion.page);
+brick::ui::fade_in(ui, scrim, theme.motion.fade);
+```
+
+A new animation of the same property starts from wherever the old one was,
+so a bar called back half way turns smoothly; `AnimationEnd::hide` hides a
+widget that slid or faded out, and the listener hears `Event::finished`. The
+curves (`Easing`: ease-out, ease-in-out, emphasized, overshoot, decelerate)
+are cubic Bézier tables of 33 points computed by the compiler: no floating
+point at run time. A theme has its movements (`ThemeMotion`: fade, bar, page,
+toggle, choice, coast); minimal is quicker and does not overshoot.
+
+The widgets use them too: a switch's knob and the mark of a `Segmented`
+spring over, a `ScrollView` lifted while moving coasts on and slows down, and
+a touch on a coasting list stops it instead of tapping the item under the
+finger.
+
+## Outputs
+
+| Output | For |
+|---|---|
+| `DisplayOutput` | displays that take rectangles of pixels (SPI, SSD1963): each dirty part in bands of a buffer in fast memory; with two buffers one is drawn while the other goes out |
+| `FrameBufferOutput` | frame buffers (LTDC, RGB, MIPI-DSI): drawn in place, or in a band copied by the display's DMA engine; with two or three buffers each flush draws into one off the screen, which first catches up with what it missed |
+| `Ui::paint(canvas)` | any window: e.g. the rows of a video frame before they go to the frame buffer (`set_background(false)` draws only the widgets) |
+
+## Themes
+
+A `Theme` is data: the palette, the fonts and how each kind of widget is
+drawn (surfaces with fill, outline and shadow; slider, switch, choices and
+list styles; the sizes a layout uses). Themes are built by constexpr
+functions and live in flash (544 bytes); `Ui::set_theme()` switches at run
+time and draws everything again. Three come with the library, after the
+mock-ups:
+
+| Theme | Look |
+|---|---|
+| `themes::tonal()` | **the default**: opaque tonal surfaces, pills, a light blue accent; nothing translucent, so it is the cheapest to move and looks the same on any panel |
+| `themes::glass()` | translucent dark surfaces with a hairline edge, a teal accent, a floating bottom bar, shades behind the bars |
+| `themes::minimal()` | pure black, hairlines and an orange accent; almost nothing filled |
+
+The fonts are the application's (`ThemeFonts`): the mock-ups use Plus Jakarta
+Sans, Inter and Space Grotesk; four sizes of one family with Polish letters are
+about 25 KB.
+
+## Cost
+
+Cortex-M7 (`-Os`): drawing 4.8 KB of code, the tree, touch and outputs 6.5 KB,
+animations 1.5 KB, all widgets 6.8 KB (an application links the ones it uses).
+A widget is 40 bytes of RAM (a button 52), the `Ui` with its animation table
+about 560; a walk over the tree takes 248 bytes of stack. On a PC a whole
+480x480 screen of the camera viewer takes 0.1 to 1.3 ms depending on the
+theme, a moved slider 3 to 60 microseconds (only its part is drawn). A
+scripted run of the camera viewer's screens (bars, pop-ups, a list coming
+down and coasting, options from the right, three themes switched) redraws
+19 % of the screen per frame on average; every frame drawn from its dirty
+parts equals the frame drawn whole (the tests check the same). Not yet
+measured on a microcontroller.
+
 ## Use
 
 ```cpp
-#include "brick/ui/Canvas.h"
+#include "brick/ui/DisplayOutput.h"
+#include "brick/ui/Ui.h"
+#include "brick/ui/themes/Tonal.h"
+#include "brick/ui/widgets/Box.h"
+#include "brick/ui/widgets/Button.h"
 #include "generated/ui_assets.h"  // brick_ui_assets.py
 
-brick::ui::Canvas canvas(band_pixels, 480, brick::ui::Rect{ 0, top, 480, 40 });
-canvas.fill_round({ 12, 376, 456, 92 }, 22, brick::ui::hex(0x0C1016), 168);
-canvas.text(16, 18, assets::kTitle, brick::ui::hex(0xF2F5F7), "Wycieczka w Tatry.mp4", 360);
-canvas.draw(31, 427, assets::kPause, brick::ui::hex(0x04211D));
+constexpr brick::ui::ThemeFonts kFonts{ &assets::kTitle, &assets::kBody, &assets::kLabel, &assets::kCaption };
+constexpr brick::ui::Theme      kTheme = brick::ui::themes::tonal(kFonts);
+
+brick::ui::Ui     ui(kTheme, 480, 480);
+brick::ui::Box    bar(brick::ui::SurfaceRole::sheet);
+brick::ui::Button play(brick::ui::ButtonRole::primary, &assets::kPause);
+
+bar.set_frame({ 0, 376, 480, 104 });
+play.set_frame({ 208, 32, kTheme.primary_button.width, kTheme.primary_button.height });
+ui.add(bar);
+bar.add(play);
+ui.set_listener(&controller);  // an IEventListener
+
+brick::ui::DisplayOutput output(display, band, second_band, band_pixels, true);
+for (;;)
+{
+    ui.tick(clock.millis());
+    (void)ui.poll(touchscreen);
+    (void)output.flush(ui, 100);
+}
 ```
 
-Tests: `tests/brick/brick_ui_tests.cpp` (PC), `tools/assets/test_brick_ui_assets.py`.
+Tests: `tests/brick/brick_ui_tests.cpp` (drawing), `tests/brick/brick_ui_widget_tests.cpp`
+(tree, dirty parts, touch, outputs, themes), `tests/brick/brick_ui_motion_tests.cpp`
+(curves, animations, transitions, coasting, dirty frames against whole ones),
+`tools/assets/test_brick_ui_assets.py`.

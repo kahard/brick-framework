@@ -21,7 +21,30 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   grubością), ikony SVG (np. Lucide, z wybraną grubością linii) i PNG oraz
   obrazy z pliku opisu TOML do jednego nagłówka C++; Inter 17 px z polskimi
   znakami to 129 glifów i 7,9 KB, ikona 22 px w a4 to 242 B. Nowa zależność
-  narzędzi: `resvg-py`.
+  narzędzi: `resvg-py`,
+- `brick::ui`: drzewo widżetów bez sterty i bez rekurencji (`Widget`, `Ui`),
+  odświeżanie tylko zmienionych prostokątów (z cieniami; rysowanie zaczyna
+  się od najwyższego nieprzezroczystego widżetu, który zakrywa dany kawałek),
+  dotyk (przycisk pod palcem, przekazanie ruchu liście albo suwakowi,
+  zdarzenia przez `IEventListener`), widżety `Box`, `Label`, `Icon`, `Button`,
+  `Slider`, `Switch`, `Segmented`, `ListItem`, `ScrollView`, `Scrim`, `Shade`,
+  wyjścia `DisplayOutput` (pasy na wyświetlacze SPI / SSD1963, dwa bufory na
+  zmianę) i `FrameBufferOutput` (bufory ramki: w miejscu albo przez pas
+  kopiowany DMA, dwa i trzy bufory z nadrabianiem zmian). Motywy jako dane
+  constexpr przełączane w czasie pracy: Tonalny (domyślny), Szkło, Minimal.
+  Na Cortex-M7 cała biblioteka to około 18 KB kodu, widżet 40 B RAM; na PC
+  cały ekran 480×480 podglądu kamery rysuje się w 0,1–1,3 ms zależnie od
+  motywu, przesunięty suwak w 3–60 µs,
+- `brick::ui`: animacje (`Ui::tick()`, `Ui::animate()`, tablica 16 animacji
+  bez sterty) położenia, krycia, przewinięcia i własnej wartości widżetu,
+  krzywe Béziera liczone przy kompilacji (bez liczb zmiennoprzecinkowych w
+  programie), przejścia `slide_in` / `slide_out` / `fade_in` / `fade_out`
+  od dowolnej krawędzi, ruchy motywu (`ThemeMotion`); sprężynująca gałka
+  przełącznika i znacznik wyboru, bezwładność listy po rzucie palcem.
+  Przebieg podglądu kamery na PC (paski, pop-upy, lista z góry, opcje z
+  prawej, zmiana motywu) odświeża średnio 19% ekranu na klatkę, a każda
+  klatka rysowana z samych zmian jest identyczna z rysowaną od zera
+  (sprawdzają to testy).
 
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 

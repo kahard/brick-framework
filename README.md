@@ -20,10 +20,10 @@ Polish version: [README.pl.md](README.pl.md).
 
 ## What it gives an application
 
-| Area | Interfaces (`libs/interfaces`) | Portable parts (`libs/core`, `libs/lvgl`) |
+| Area | Interfaces (`libs/interfaces`) | Portable parts (`libs/core`, `libs/ui`, `libs/lvgl`) |
 |---|---|---|
 | Application and board | `IBoard`, `BoardDescriptor` | the contract `Status initialize(); void update();`, boards as `<Name>BoardTemplate<Features>` |
-| Display | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, pixel buffers | `Screen` (fill, text, canvases), RGB565 colour profiles, frame-buffer copies, assets (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), LVGL 9 adapters (PARTIAL, DIRECT, FULL, tear-free RAM + flip) |
+| Display | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, pixel buffers | `Screen` (fill, text, canvases), RGB565 colour profiles, frame-buffer copies, assets (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), LVGL 9 adapters (PARTIAL, DIRECT, FULL, tear-free RAM + flip); own GUI `brick::ui` in progress: `Canvas` (antialiased rounded shapes, shadows, dithered gradients, scrims, tinted icons, UTF-8 text) and `brick_ui_assets.py` (fonts, SVG/PNG icons, images) |
 | Input | `ITouchscreen`, `IButton` | `TouchMapper` (calibration, rotation), `DragSlider` |
 | Audio | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | streaming PCM (`ToneSource`, `WavSource`, `PcmPlayer`), WAV decoding, `BeepSequence` |
 | Storage | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, allocation-free file handles |
@@ -77,6 +77,7 @@ brick-framework/
 ├── libs/
 │   ├── interfaces/   small contracts (header only, BRICK::Interfaces)
 │   ├── core/         portable algorithms and components (BRICK::Core)
+│   ├── ui/           own light GUI: drawing, fonts, images (BRICK::Ui)
 │   ├── lvgl/         LVGL 9 adapters for the display and touch contracts (BRICK::Lvgl)
 │   ├── mocks/        test doubles that record calls (BRICK::Mocks)
 │   └── rules/        checker of the embedded coding rules (brick_rules.py)

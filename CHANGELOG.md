@@ -44,7 +44,70 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   Przebieg podglądu kamery na PC (paski, pop-upy, lista z góry, opcje z
   prawej, zmiana motywu) odświeża średnio 19% ekranu na klatkę, a każda
   klatka rysowana z samych zmian jest identyczna z rysowaną od zera
-  (sprawdzają to testy).
+  (sprawdzają to testy),
+- biblioteka GUI dostała nazwę **Lico** (w kodzie dalej `brick::ui`), a w niej
+  układy i kontenery: kotwice względem rodzica (9 punktów z przesunięciem,
+  jak `align` w LVGL), wiersze i kolumny z zawijaniem (`Layout`: odstępy,
+  rozkład wzdłuż i w poprzek linii, `space_evenly` itd.), rozmiar według
+  treści albo wypełniający rodzica, podział wolnego miejsca (`set_grow`).
+  Układ liczy się sam przed następną klatką, tylko po zmianie (dodanie,
+  ukrycie, tekst, rozmiar, motyw); ukryte widżety nie zajmują miejsca,
+  rozmiar ustawiony przez aplikację nie ginie po rozciągnięciu. Nowy
+  kontener `Pressable`: przycisk z dowolną zawartością (dotknięcie
+  któregokolwiek dziecka klika kontener; zaznaczanie, przełączanie,
+  przytrzymanie `Event::held`), dzieci z `Ink::content` przyjmują kolor jego
+  stanu. Akcent dziedziczony w dół drzewa (`set_accent`): kolor wybrany przez
+  użytkownika barwi etykiety, ikony, suwak i części powierzchni oznaczone
+  `kAccent*`. Kolory widżetów jako `Paint` (rola z palety albo kolor stały),
+  własny styl suwaka, własna czcionka etykiety, widżety `Divider` i `Bar`.
+  Na Cortex-M7 (`-Os`) układ to 2,0 KB kodu, `Pressable` 0,9 KB; widżet ma
+  teraz 56 B RAM zamiast 40,
+- Lico: `FrameBufferOutput` z opcjonalnym drugim pasem: jeden pas się
+  rysuje, a drugi kopiuje w tym czasie DMA wyświetlacza. Obszary rysowane
+  przez pas są poszerzane do wyrównania, którego wymaga kopia
+  (`DisplayCapabilities::dma_alignment_bytes`),
+- STM32H7: host USB z klasą pamięci masowej (`Stm32UsbHost`) i system plików
+  FAT na pendrivie przez FatFs (`Stm32UsbFileSystem`, `IRemovableFileSystem`)
+  na rdzeniu OTG HS z wbudowanym PHY full-speed (PB14/PB15). Zegar 48 MHz
+  daje PLL3 Q, które `LtdcDisplay` teraz włącza razem z zegarem pikseli.
+  ST-1656: pendrive w gnieździe micro-USB zamontowany, 256 B zapisane i
+  odczytane w 60 ms.
+
+### Changed
+
+- Lico: zaokrąglone kształty (prostokąty, obrysy, cienie, koła) liczą
+  pokrycie tylko w pikselach krawędzi, resztę wiersza wypełniają od razu;
+  piksele są takie same jak wcześniej (4000 losowych scen). Na ESP32-S3 cały
+  ekran 480×480 z dziewięcioma kołami 96 px rysuje się w 10,3 ms zamiast
+  29,3 ms, ekran z sześcioma kafelkami w 13,4 ms zamiast 20,2 ms (pasy
+  480×40, bez kopii do bufora ramki),
+- Lico: pod stroną wsuwaną albo zsuwaną nic się nie rysuje także wtedy, gdy
+  zakrywa ona tylko część odświeżanego prostokąta: nieprzezroczysty widżet
+  przez całą jego wysokość albo szerokość dzieli go na paski. Na ESP32-S3
+  ekran z paletą kolorów w połowie drogi rysuje się w 15,1 ms zamiast
+  18,7 ms; prostokąty bez podziału kosztują tyle co wcześniej,
+- ESP32-S3 (ST7701S RGB): przy dwóch lub trzech buforach ramki i buforach
+  bounce `copy_to_frame_buffer()` kopiuje kanałem GDMA w tle zamiast `memcpy`
+  procesora (piksele w wewnętrznym RAM-ie DMA, wiersze obszaru wyrównane do
+  linii cache 64 B; pozostałe kopie dalej robi procesor). Cały ekran 480×480
+  przez `FrameBufferOutput` z dwoma pasami (z buforami bounce): strona
+  presetów 16,8 ms zamiast 25,7 ms, strona kolorów w połowie drogi 18,4 ms
+  zamiast 27,7 ms; najdłuższa klatka przy przesuwaniu i zmianie motywu
+  22,6 ms, więc każda mieści się w jednym odświeżeniu panelu (42 Hz, 23,7 ms).
+  Kopie obciążają PSRAM pełną prędkością, a DMA panelu czytające bufor ramki
+  wprost gubi wtedy dane i obraz przesuwa się w bok. Dlatego profil płytki
+  480×480 z dwoma buforami ma teraz bufory bounce (10 linii, ok. 6–7% CPU),
+  a bez nich sterownik kopiuje procesorem.
+
+### Fixed
+
+- ESP32 (widziane na CYD i na ESP32-S2, koprocesorze ST-1656): hotspot
+  włączony przy działającej stacji Wi-Fi zostawał w stanie `down`.
+  Ustawienia hotspotu restartują go (`AP_STOP`, `AP_START`), a drugie
+  `AP_START` było pomijane. Adres hotspotu był wtedy niedostępny (w logu
+  sprawdzenia płytki 0.0.0.0), a strona konfiguracji Wi-Fi nie uruchamiała
+  swojego DNS-a przechwytującego. `EspWifiAccessPoint` pamięta teraz, że
+  hotspot ma działać, od `start()` do `stop()`.
 
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 

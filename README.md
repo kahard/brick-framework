@@ -15,7 +15,8 @@ Polish version: [README.pl.md](README.pl.md).
   `v0.3.0-rc.2`. 0.3.0 breaks the 0.2 API (`brick::Status` results,
   allocation-free file systems); see [CHANGELOG.md](CHANGELOG.md).
 - Last stable release: **v0.2.1** (2026-08-21).
-- Hardware applications and smoke tests for every board are in
+- A board check (every part of the board in one round) and demos for every
+  board are in
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 
 ## What it gives an application
@@ -23,7 +24,7 @@ Polish version: [README.pl.md](README.pl.md).
 | Area | Interfaces (`libs/interfaces`) | Portable parts (`libs/core`, `libs/ui`, `libs/lvgl`) |
 |---|---|---|
 | Application and board | `IBoard`, `BoardDescriptor` | the contract `Status initialize(); void update();`, boards as `<Name>BoardTemplate<Features>` |
-| Display | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, pixel buffers | `Screen` (fill, text, canvases), RGB565 colour profiles, frame-buffer copies, assets (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), LVGL 9 adapters (PARTIAL, DIRECT, FULL, tear-free RAM + flip); own GUI `brick::ui` in progress: `Canvas` (antialiased rounded shapes, shadows, dithered gradients, scrims, tinted icons, UTF-8 text), widget tree with dirty rectangles, touch, widgets (buttons, sliders, switches, choices, lists, scrims), three themes switched at run time, animations and screen transitions, outputs to band and frame-buffer displays, and `brick_ui_assets.py` (fonts, SVG/PNG icons, images) |
+| Display | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, pixel buffers | `Screen` (fill, text, canvases), RGB565 colour profiles, frame-buffer copies, assets (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), LVGL 9 adapters (PARTIAL, DIRECT, FULL, tear-free RAM + flip); own GUI Lico (`brick::ui`) in progress: `Canvas` (antialiased rounded shapes, shadows, dithered gradients, scrims, tinted icons, UTF-8 text), widget tree with dirty rectangles, layouts (anchors, rows and columns that wrap, content and fill sizes), touch, widgets (buttons, containers that are buttons, sliders, switches, choices, lists, scrims, levels), three themes switched at run time, animations and screen transitions, outputs to band and frame-buffer displays, and `brick_ui_assets.py` (fonts, SVG/PNG icons, images) |
 | Input | `ITouchscreen`, `IButton` | `TouchMapper` (calibration, rotation), `DragSlider` |
 | Audio | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | streaming PCM (`ToneSource`, `WavSource`, `PcmPlayer`), WAV decoding, `BeepSequence` |
 | Storage | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, allocation-free file handles |
@@ -42,7 +43,7 @@ Guides: [network](docs/network.md), [audio](docs/audio.md),
 | ESP32 | `platforms/esp32`, `brick::platform::esp32` | ESP32, ESP32-S3, ESP32-P4, ESP32-S2 | ESP-IDF 5 (PlatformIO, pioarduino) | MIPI DSI with PPA copies and rotation (P4), ST7701S RGB (S3), ILI9341 SPI; GT911, GSL3680, XPT2046 touch; SD over SPI and SDMMC, NVS, assets in flash partitions; I2S with ES8311 or an I2S amplifier, DAC, PWM audio; Wi-Fi (on the P4 through an ESP32-C6), Ethernet, DNS, TCP, UDP; UART; program update with rollback (`EspFirmwareUpdate`) |
 | ESP8266 | `platforms/esp8266`, `brick::platform::esp8266` | ESP-12F | Arduino | ST7789 through TFT_eSPI, GPIO button, Wi-Fi station and hotspot, DNS, TCP and UDP on raw lwIP, EEPROM storage, serial logger |
 | STM32F1 | `platforms/stm32` (`f1/`), `brick::platform::stm32::f1` | STM32F105 | STM32Cube HAL | SSD1963 parallel display, resistive and FT5x06 touch, I2C and SPI buses, I2C EEPROM, SPI NOR, buzzer, PWM backlight, UART, USB host mass storage with FatFs |
-| STM32H7 | `platforms/stm32` (`h7/`), `brick::platform::stm32::h7` | STM32H743 | STM32Cube HAL | clock, MPU and cache setup; SDRAM on the FMC; LTDC RGB panel with up to three frame buffers; FT6x36 / GT911 touch; hardware JPEG decoding with DMA2D; UART on DMA up to 12.5 Mbaud; PWM backlight and buzzer; I2C EEPROM, SPI NOR; log over SEGGER RTT |
+| STM32H7 | `platforms/stm32` (`h7/`), `brick::platform::stm32::h7` | STM32H743 | STM32Cube HAL | clock, MPU and cache setup; SDRAM on the FMC; LTDC RGB panel with up to three frame buffers; FT6x36 / GT911 touch; hardware JPEG decoding with DMA2D; UART on DMA up to 12.5 Mbaud; PWM backlight and buzzer; I2C EEPROM, SPI NOR; USB host mass storage with FatFs; log over SEGGER RTT |
 | PC | `platforms/pc`, `brick::platform::pc` | Windows, Linux | CMake, SDL2 (optional) | simulator: screen in a window or a web browser, touch and button, a directory as SD card, sockets, simulated Wi-Fi, buzzer, EEPROM, NOR flash, headless smoke tests |
 
 Details: [ESP32](platforms/esp32/README.md), [ESP8266](platforms/esp8266/README.md),

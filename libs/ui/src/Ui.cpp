@@ -2,6 +2,7 @@
 
 #include <array>
 
+#include "brick/ui/LayoutPass.h"
 #include "brick/ui/TreeWalk.h"
 
 namespace brick::ui
@@ -20,6 +21,15 @@ void Ui::set_theme(const Theme& theme)
 {
     theme_ = &theme;
     add_dirty(frame());
+    layout_due_ = true;  // fonts and sizes of the new theme
+}
+
+void Ui::layout()
+{
+    if (!layout_due_)
+        return;
+    layout_due_ = false;
+    LayoutPass::run(*this, *theme_);
 }
 
 void Ui::set_background(bool shown)
@@ -40,37 +50,110 @@ void Ui::paint(Canvas& canvas)
     const Rect target = canvas.clip();
     if (target.empty())
         return;
-    const std::size_t start   = cover_(target);
-    bool              reached = start == 0;
-    TreeWalk          walk(*this, target);
+    // A page part of the way in or out covers only part of what is drawn:
+    // each strip on its own, so under the page nothing is drawn.
+    std::array<Strip, kStrips> strips{};
+    const std::size_t          count = split_(target, strips);
+    if (count == 1)
+    {
+        paint_(canvas, target, strips[0].start);
+        return;
+    }
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        canvas.set_clip(strips[index].area);
+        paint_(canvas, strips[index].area, strips[index].start);
+    }
+    canvas.set_clip(target);
+}
+
+std::size_t Ui::split_(Rect area, std::array<Strip, kStrips>& strips)
+{
+    // The last widget that covers all of the area with opaque pixels, and
+    // above it the largest opaque part that spans all of its height (a page
+    // moved sideways) or width (moved up or down). The strip under that part
+    // is drawn from it, the others from the cover of the whole area (what
+    // may cover them more is not looked for).
+    Widget*      cover = nullptr;
+    Widget*      under = nullptr;
+    Rect         best{};
+    std::int32_t best_pixels = 0;
+    TreeWalk     walk(*this, area);
     while (walk.next())
     {
-        const bool entering = walk.step() == TreeWalk::Step::enter;
-        reached             = reached || (entering && walk.index() == start);
-        Widget&    widget   = walk.widget();
-        const Rect area     = walk.frame();
+        if (walk.step() != TreeWalk::Step::enter || walk.opacity() != kOpaque || !walk.enabled())
+            continue;
+        const Rect seen = intersect(intersect(walk.frame(), walk.clip()), area);
+        const bool tall = !seen.empty() && seen.y == area.y && seen.h == area.h;
+        const bool wide = !seen.empty() && seen.x == area.x && seen.w == area.w;
+        if (!tall && !wide)
+            continue;
+        const std::int32_t pixels = static_cast<std::int32_t>(seen.w) * seen.h;
+        if ((tall && wide) || pixels > best_pixels)
+            if (walk.widget().opaque(*theme_))
+            {
+                best        = seen;
+                best_pixels = tall && wide ? 0 : pixels;
+                under       = &walk.widget();
+                cover       = tall && wide ? under : cover;
+            }
+    }
+    // Small strips are not worth drawing what crosses them more than once.
+    strips[0] = { area, cover };
+    if (best_pixels == 0 || best_pixels * kStripShare < static_cast<std::int32_t>(area.w) * area.h)
+        return 1;
+    const bool                       tall  = best.h == area.h;
+    const std::array<Strip, kStrips> parts = {
+        Strip{ tall ? Rect::from_edges(area.left(), area.top(), best.left(), area.bottom()) :
+                      Rect::from_edges(area.left(), area.top(), area.right(), best.top()),
+               cover },
+        Strip{ best, under },
+        Strip{ tall ? Rect::from_edges(best.right(), area.top(), area.right(), area.bottom()) :
+                      Rect::from_edges(area.left(), best.bottom(), area.right(), area.bottom()),
+               cover },
+    };
+    std::size_t count = 0;
+    for (const Strip& part : parts)
+        if (!part.area.empty())
+            strips[count++] = part;
+    return count;
+}
+
+void Ui::paint_(Canvas& canvas, Rect target, const Widget* start)
+{
+    bool reached = start == nullptr;
+    // The accent and the colour of Ink::content go down the tree: per depth,
+    // what a widget there gives its children.
+    std::array<Color, TreeWalk::kMaxDepth> accents{};
+    std::array<Color, TreeWalk::kMaxDepth> contents{};
+    TreeWalk                               walk(*this, target);
+    while (walk.next())
+    {
+        const bool        entering = walk.step() == TreeWalk::Step::enter;
+        Widget&           widget   = walk.widget();
+        const Rect        area     = walk.frame();
+        const std::size_t depth    = walk.depth();
+        const Alpha       opacity  = walk.enabled() ? walk.opacity() : multiply(walk.opacity(), theme_->disabled);
+        const Color       content  = depth == 0 ? theme_->palette.text : contents[depth - 1];
+        if (entering)
+            accents[depth] = widget.has_(kAccent) ? widget.accent_ :
+                             depth == 0           ? theme_->palette.accent :
+                                                    accents[depth - 1];
+        const DrawContext context{ canvas, *theme_, area, opacity, accents[depth], content };
+        if (entering)
+        {
+            Color given     = content;
+            contents[depth] = widget.content_ink(context, given) ? given : content;
+        }
+        reached = reached || (entering && &widget == start);
         if (!reached || !walk.clip().overlaps(widget.reach(*theme_, area)))
             continue;
         canvas.set_clip(walk.clip());
-        const Alpha       opacity = walk.enabled() ? walk.opacity() : multiply(walk.opacity(), theme_->disabled);
-        const DrawContext context{ canvas, *theme_, area, opacity };
         if (entering)
             widget.draw(context);
         else
             widget.draw_over(context);
     }
-    canvas.set_clip(target);
-}
-
-std::size_t Ui::cover_(Rect area)
-{
-    std::size_t cover = 0;
-    TreeWalk    walk(*this, area);
-    while (walk.next())
-        if (walk.step() == TreeWalk::Step::enter && walk.opacity() == kOpaque && walk.enabled()
-            && intersect(walk.frame(), walk.clip()).contains(area) && walk.widget().opaque(*theme_))
-            cover = walk.index();
-    return cover;
 }
 
 void Ui::touch(const TouchPoint* points, std::size_t count)
@@ -78,7 +161,7 @@ void Ui::touch(const TouchPoint* points, std::size_t count)
     for (std::size_t index = 0; index < count; ++index)
         if (points[index].state != TouchState::released)
         {
-            router_.down(*this, { points[index].x, points[index].y }, listener_);
+            router_.down(*this, { points[index].x, points[index].y }, now_ms_, listener_);
             return;
         }
     router_.up(listener_);
@@ -100,7 +183,9 @@ Status Ui::poll(brick::interfaces::display::ITouchscreen& touchscreen)
 void Ui::tick(std::uint32_t now_ms)
 {
     now_ms_ = now_ms;
+    router_.tick(now_ms, listener_);
     animator_.tick(now_ms, listener_);
+    layout();
 }
 
 void Ui::animate(Widget& widget, Property property, std::int32_t target, Motion motion, AnimationEnd end,

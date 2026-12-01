@@ -16,7 +16,8 @@ English version: [README.md](README.md).
   `brick::Status`, systemy plików bez alokacji); szczegóły w
   [CHANGELOG.md](CHANGELOG.md).
 - Ostatnie stabilne wydanie: **v0.2.1** (2026-08-21).
-- Aplikacje sprzętowe i testy dymne dla każdej płytki są w
+- Sprawdzenie płytki (każda część w jednej rundzie) i dema dla każdej płytki
+  są w
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 
 ## Co dostaje aplikacja
@@ -24,7 +25,7 @@ English version: [README.md](README.md).
 | Obszar | Interfejsy (`libs/interfaces`) | Części przenośne (`libs/core`, `libs/ui`, `libs/lvgl`) |
 |---|---|---|
 | Aplikacja i płytka | `IBoard`, `BoardDescriptor` | kontrakt `Status initialize(); void update();`, płytki jako `<Nazwa>BoardTemplate<Features>` |
-| Wyświetlacz | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, bufory pikseli | `Screen` (wypełnianie, tekst, kanwy), profile kolorów RGB565, kopie między buforami ramki, assety (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), adaptery LVGL 9 (PARTIAL, DIRECT, FULL, bez rwania: RAM + flip); własne GUI `brick::ui` w budowie: `Canvas` (wygładzone zaokrąglone kształty, cienie, gradienty z ditheringiem, przyciemnianie, barwione ikony, tekst UTF-8), drzewo widżetów z odświeżaniem zmienionych prostokątów, dotyk, widżety (przyciski, suwaki, przełączniki, wybory, listy, przyciemnienie), trzy motywy przełączane w czasie pracy, animacje i przejścia ekranów, wyjścia na wyświetlacze pasami i z buforami ramki oraz `brick_ui_assets.py` (czcionki, ikony SVG/PNG, obrazy) |
+| Wyświetlacz | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, bufory pikseli | `Screen` (wypełnianie, tekst, kanwy), profile kolorów RGB565, kopie między buforami ramki, assety (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), adaptery LVGL 9 (PARTIAL, DIRECT, FULL, bez rwania: RAM + flip); własne GUI Lico (`brick::ui`) w budowie: `Canvas` (wygładzone zaokrąglone kształty, cienie, gradienty z ditheringiem, przyciemnianie, barwione ikony, tekst UTF-8), drzewo widżetów z odświeżaniem zmienionych prostokątów, układy (kotwice, wiersze i kolumny z zawijaniem, rozmiar według treści i wypełniający), dotyk, widżety (przyciski, kontenery-przyciski, suwaki, przełączniki, wybory, listy, przyciemnienie, poziomy), trzy motywy przełączane w czasie pracy, animacje i przejścia ekranów, wyjścia na wyświetlacze pasami i z buforami ramki oraz `brick_ui_assets.py` (czcionki, ikony SVG/PNG, obrazy) |
 | Wejścia | `ITouchscreen`, `IButton` | `TouchMapper` (kalibracja, obrót), `DragSlider` |
 | Dźwięk | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | strumień PCM (`ToneSource`, `WavSource`, `PcmPlayer`), dekodowanie WAV, `BeepSequence` |
 | Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji |
@@ -43,7 +44,7 @@ Przewodniki (po angielsku): [sieć](docs/network.md), [dźwięk](docs/audio.md),
 | ESP32 | `platforms/esp32`, `brick::platform::esp32` | ESP32, ESP32-S3, ESP32-P4, ESP32-S2 | ESP-IDF 5 (PlatformIO, pioarduino) | MIPI DSI z kopiami i obrotem przez PPA (P4), ST7701S RGB (S3), ILI9341 SPI; dotyk GT911, GSL3680, XPT2046; karta SD przez SPI i SDMMC, NVS, assety w partycjach flasha; I2S z ES8311 albo wzmacniaczem I2S, DAC, dźwięk PWM; Wi-Fi (na P4 przez ESP32-C6), Ethernet, DNS, TCP, UDP; UART; aktualizacja programu z powrotem do poprzedniego (`EspFirmwareUpdate`) |
 | ESP8266 | `platforms/esp8266`, `brick::platform::esp8266` | ESP-12F | Arduino | ST7789 przez TFT_eSPI, przycisk GPIO, Wi-Fi (stacja i hotspot), DNS, TCP i UDP na surowym API lwIP, pamięć w EEPROM, logger szeregowy |
 | STM32F1 | `platforms/stm32` (`f1/`), `brick::platform::stm32::f1` | STM32F105 | STM32Cube HAL | równoległy wyświetlacz SSD1963, dotyk rezystancyjny i FT5x06, magistrale I2C i SPI, EEPROM I2C, flash SPI NOR, buzzer, podświetlenie PWM, UART, host USB pamięci masowej z FatFs |
-| STM32H7 | `platforms/stm32` (`h7/`), `brick::platform::stm32::h7` | STM32H743 | STM32Cube HAL | zegar, MPU i cache; SDRAM na FMC; panel RGB na LTDC z maksymalnie trzema buforami ramki; dotyk FT6x36 / GT911; sprzętowe dekodowanie JPEG z DMA2D; UART na DMA do 12,5 Mbaud; podświetlenie i buzzer PWM; EEPROM I2C, flash SPI NOR; log przez SEGGER RTT |
+| STM32H7 | `platforms/stm32` (`h7/`), `brick::platform::stm32::h7` | STM32H743 | STM32Cube HAL | zegar, MPU i cache; SDRAM na FMC; panel RGB na LTDC z maksymalnie trzema buforami ramki; dotyk FT6x36 / GT911; sprzętowe dekodowanie JPEG z DMA2D; UART na DMA do 12,5 Mbaud; podświetlenie i buzzer PWM; EEPROM I2C, flash SPI NOR; host USB pamięci masowej z FatFs; log przez SEGGER RTT |
 | PC | `platforms/pc`, `brick::platform::pc` | Windows, Linux | CMake, SDL2 (opcjonalnie) | symulator: ekran w oknie albo w przeglądarce, dotyk i przycisk, katalog jako karta SD, gniazda sieciowe, symulowane Wi-Fi, buzzer, EEPROM, flash NOR, testy dymne bez okna |
 
 Szczegóły: [ESP32](platforms/esp32/README.md), [ESP8266](platforms/esp8266/README.md),

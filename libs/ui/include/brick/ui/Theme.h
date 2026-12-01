@@ -31,9 +31,13 @@ enum class Ink : std::uint8_t
 {
     text,
     muted,
-    accent,
+    accent,  ///< the palette's, or the one set on the widget or a parent (Widget::set_accent)
     on_accent,
     live,
+    line,
+    track,    ///< the empty part of a slider or a bar
+    content,  ///< for its state, the colour of what lies on the nearest Pressable; elsewhere the text's
+    fixed,    ///< Paint::color
 };
 
 constexpr Color ink(const Palette& palette, Ink role)
@@ -48,11 +52,42 @@ constexpr Color ink(const Palette& palette, Ink role)
             return palette.on_accent;
         case Ink::live:
             return palette.live;
+        case Ink::line:
+            return palette.line;
+        case Ink::track:
+            return palette.track;
         case Ink::text:
+        case Ink::content:
+        case Ink::fixed:
             break;
     }
     return palette.text;
 }
+
+/// A widget's colour: a role, found when drawing (so it follows the theme
+/// and the accent of the widget's parents), or a fixed colour.
+struct Paint
+{
+    Ink   role  = Ink::text;
+    Color color = 0;  ///< with Ink::fixed
+
+    constexpr Paint() = default;
+    constexpr Paint(Ink ink) : role(ink) {}  // NOLINT(google-explicit-constructor): a role is a paint
+
+    static constexpr Paint fixed(Color color)
+    {
+        Paint paint;
+        paint.role  = Ink::fixed;
+        paint.color = color;
+        return paint;
+    }
+
+    constexpr bool operator==(const Paint& other) const
+    {
+        return role == other.role && (role != Ink::fixed || color == other.color);
+    }
+    constexpr bool operator!=(const Paint& other) const { return !(*this == other); }
+};
 
 /// The size of text, chosen by a widget's role.
 enum class TextStyle : std::uint8_t
@@ -115,14 +150,27 @@ struct SliderStyle
     std::uint8_t track_radius = 2;
     Color        track_color  = 0;
     Alpha        track_alpha  = kOpaque;
-    Color        fill         = 0;  ///< the track up to the knob
+    Paint        fill         = Ink::accent;  ///< the track up to the knob
     KnobShape    knob         = KnobShape::disc;
     std::uint8_t knob_width   = 16;
     std::uint8_t knob_height  = 16;
     std::uint8_t knob_radius  = kPill;
-    Color        knob_color   = 0;
+    Paint        knob_color   = Ink::accent;
     Alpha        knob_shadow  = 0;  ///< a dark shadow under it
     std::uint8_t pressed_grow = 0;  ///< pixels added to the knob's width (a disc's height too) while held
+};
+
+/// How a Pressable looks in each state, and the colour its children with
+/// Ink::content get in that state.
+struct TileStyle
+{
+    Surface      normal;
+    Surface      pressed;
+    Surface      selected;  ///< Pressable::set_selected
+    Paint        content          = Ink::text;
+    Paint        content_pressed  = Ink::text;
+    Paint        content_selected = Ink::accent;
+    std::uint8_t press_inset      = 0;  ///< pressed, its shape is this much smaller on every side
 };
 
 /// The knob's middle is half the track's height from the track's end.
@@ -188,6 +236,7 @@ struct Theme
     ButtonStyle icon_button;
     ButtonStyle primary_button;
     ButtonStyle tonal_button;
+    TileStyle   tile;  ///< a Pressable's look unless it has its own
 
     SliderStyle    slider;
     SwitchStyle    toggle;

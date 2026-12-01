@@ -47,7 +47,7 @@ target. It never knows which board it runs on: it receives references to
 interfaces.
 
 ```text
-apps/esp32wroom32/cyd/common/display_touch_smoke/
+apps/esp32wroom32/cyd/common/<application>/
 ├── platformio.ini            embedded build
 ├── Makefile
 ├── src/
@@ -207,7 +207,7 @@ Each stage ends with every application still building for its target.
    (*done*), `ISerialPort` and asset-source injection (*done*).
 5. **Reference application** - `cyd/common/display_touch_smoke` split into
    `src/app` + `src/target` + `pc/`, running in the simulator and on the CYD.
-   *Done.*
+   *Done* (the application itself gave way to `board_check` on 2026-12-01).
 6. **Roll-out** - the remaining applications, family by family; each one
    gets a PC variant and a headless smoke test in CI. *Done.*
 7. **Enforcement** - the rule checker fails CI for `src/app`, `boards/` and

@@ -194,8 +194,8 @@ A smoke test is the application run headless, with deterministic time, for a
 fixed number of updates, with scripted input and a screenshot at the end:
 
 ```text
-cyd_display_touch_smoke --headless --manual-time --frames 120 --fs build/sdcard/cyd_display_touch_smoke \
-    --touch 160,120@100+200 --touch 40,200@400+100 --screenshot build/screenshots/cyd_display_touch_smoke.ppm
+cyd_board_check --headless --manual-time --frames 2400 --fs build/sdcard/cyd_board_check --offline \
+    --touch 53,48@3000+100 --touch 266,192@3500+100 --screenshot build/screenshots/cyd_board_check.ppm
 ```
 
 It fails when `initialize()` fails or the screenshot cannot be written; what
@@ -309,8 +309,9 @@ Two files next to `src/`:
 - `pc/simulator.cmake`, one call:
 
 ```cmake
-brick_app_simulator(cyd_display_touch_smoke
-  SMOKE_ARGS --touch 160,120@100+200 --touch 40,200@400+100)
+brick_app_simulator(cyd_board_check PREBUILD assets FRAMES 2400
+  SOURCES ${board_check_sources}
+  SMOKE_ARGS --offline --touch 53,48@3000+100 --touch 266,192@3500+100)
 ```
 
 `brick_app_simulator(<name> [LVGL] [FRAMES n] [DEFINES name=value...]

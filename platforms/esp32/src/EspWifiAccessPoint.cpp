@@ -53,11 +53,13 @@ Status EspWifiAccessPoint::start(const interfaces::network::WifiAccessPointConfi
     settings.ap.ssid_hidden    = config.hidden ? 1 : 0;
     settings.ap.authmode       = password_length == 0 ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
     // Before the mode change: WIFI_EVENT_AP_START may arrive during it.
-    const LinkState previous = state_.load();
+    const bool      was_wanted = wanted_.exchange(true);
+    const LinkState previous   = state_.load();
     if (previous == LinkState::down)
         state_.store(LinkState::connecting);
     if (const Status status = radio_.enable_access_point(true); !is_ok(status))
     {
+        wanted_.store(was_wanted);
         state_.store(previous);
         return status;
     }
@@ -84,6 +86,7 @@ Status EspWifiAccessPoint::stop()
 {
     if (!radio_.started())
         return Status::not_ready;
+    wanted_.store(false);
     state_.store(LinkState::down);
     clients_.store(0);
     return radio_.enable_access_point(false);
@@ -94,12 +97,14 @@ void EspWifiAccessPoint::on_wifi_event(std::int32_t id)
     switch (id)
     {
         case WIFI_EVENT_AP_START:
-            // Down: stop() was called while the hotspot was starting.
-            if (state_.load() != LinkState::down)
+            // Not wanted: stop() was called while the hotspot was starting.
+            if (wanted_.load())
                 state_.store(LinkState::up);
             break;
         case WIFI_EVENT_AP_STOP:
-            state_.store(LinkState::down);
+            // Still wanted: with the station running, esp_wifi_set_config()
+            // restarts the hotspot, and another AP_START follows.
+            state_.store(wanted_.load() ? LinkState::connecting : LinkState::down);
             clients_.store(0);
             break;
         case WIFI_EVENT_AP_STACONNECTED:

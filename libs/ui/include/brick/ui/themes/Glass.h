@@ -73,11 +73,20 @@ constexpr Theme glass(const ThemeFonts& fonts)
     tonal_button.content_pressed  = colors.text;
     tonal_button.content_selected = colors.on_accent;
 
+    // A tile of frosted glass; selected, its outline takes the accent.
+    TileStyle& tile       = theme.tile;
+    tile.normal           = outlined(filled(kWhite, 18, kCard), kWhite, kLine);
+    tile.pressed          = outlined(filled(kWhite, 18, 46), kWhite, kLine);
+    tile.selected         = parts::accented(outlined(filled(kWhite, 18, kCard), 0, kOpaque, 2), kAccentStroke);
+    tile.content          = Ink::text;
+    tile.content_pressed  = Ink::text;
+    tile.content_selected = Ink::accent;
+
     SliderStyle& slider = theme.slider;
     slider.track_color  = kWhite;
     slider.track_alpha  = 56;
-    slider.fill         = colors.accent;
-    slider.knob_color   = kWhite;
+    slider.fill         = Ink::accent;
+    slider.knob_color   = Paint::fixed(kWhite);
     slider.knob_shadow  = 128;
     slider.pressed_grow = 6;
 

@@ -61,16 +61,26 @@ constexpr Theme minimal(const ThemeFonts& fonts)
     tonal_button.content_pressed  = colors.accent;
     tonal_button.content_selected = colors.accent;
 
+    // A tile is an outline; pressed or selected, the outline and the text
+    // take the accent.
+    TileStyle& tile       = theme.tile;
+    tile.normal           = outlined({}, outline);
+    tile.pressed          = parts::accented(outlined({}, 0), kAccentStroke);
+    tile.selected         = parts::accented(outlined({}, 0, kOpaque, 2), kAccentStroke);
+    tile.content          = Ink::text;
+    tile.content_pressed  = Ink::accent;
+    tile.content_selected = Ink::accent;
+
     SliderStyle& slider = theme.slider;
     slider.track        = 2;
     slider.track_radius = 0;
     slider.track_color  = colors.track;
-    slider.fill         = colors.accent;
+    slider.fill         = Ink::accent;
     slider.knob         = KnobShape::bar;
     slider.knob_width   = 3;
     slider.knob_height  = 16;
     slider.knob_radius  = 0;
-    slider.knob_color   = colors.accent;
+    slider.knob_color   = Ink::accent;
     slider.pressed_grow = 2;
 
     SwitchStyle& toggle   = theme.toggle;

@@ -23,7 +23,12 @@ class Ui;
 ///
 /// Frame buffers in slow memory (SDRAM, PSRAM) are better written once: with
 /// a band in fast memory each part is drawn there and copied over, by DMA
-/// where the display can (IFrameBufferDisplay::copy_to_frame_buffer).
+/// where the display can (IFrameBufferDisplay::copy_to_frame_buffer). With a
+/// second band the next piece is drawn while the DMA copies the last one;
+/// the display ends one copy before it starts the next (the interface's
+/// contract). Parts drawn through a band are widened to whole units of the
+/// display's DisplayCapabilities::dma_alignment_bytes, so that their rows
+/// suit the copy engine.
 class FrameBufferOutput final
 {
 public:
@@ -32,10 +37,10 @@ public:
     /// band: nullptr to draw straight into the frame buffers; otherwise
     /// band_pixels of RGB565, at least as wide as the screen, in memory the
     /// display's copy engine reaches when dma_capable (on an STM32H7 not
-    /// the DTCM).
+    /// the DTCM). second_band: optional, another band_pixels like it.
     FrameBufferOutput(brick::interfaces::display::IFrameBufferDisplay& frames,
                       brick::interfaces::display::IDisplayDevice& display, std::uint16_t* band = nullptr,
-                      std::size_t band_pixels = 0, bool dma_capable = false);
+                      std::size_t band_pixels = 0, bool dma_capable = false, std::uint16_t* second_band = nullptr);
 
     /// Draws what changed and shows it. Before drawing into the buffer shown
     /// until the last flush it waits for the display to leave it.
@@ -53,18 +58,23 @@ public:
 private:
     Status draw_(Ui& ui, std::uint8_t index, Rect area, std::uint32_t timeout_ms);
     Status copy_band_(Ui& ui, std::uint8_t index, Rect area, std::uint32_t timeout_ms);
+    /// area with its left and right edges on whole units of align_pixels_
+    /// (not past the screen).
+    Rect widened_(Rect area, Rect screen) const;
 
     brick::interfaces::display::IFrameBufferDisplay& frames_;
     brick::interfaces::display::IDisplayDevice&      display_;
-    std::uint16_t*                                   band_;
+    std::array<std::uint16_t*, 2>                    bands_;  ///< the second one optional
     std::size_t                                      band_pixels_;
     bool                                             dma_capable_;
-    brick::interfaces::display::WritablePixelBuffer  frame_   = {};  ///< of the buffer drawn into
-    std::array<DirtyRegion, kMaxBuffers>             stale_   = {};  ///< changed since the buffer was drawn
-    std::uint8_t                                     shown_   = 0;
-    std::uint8_t                                     before_  = 0;  ///< shown until the last flush
-    bool                                             started_ = false;
-    bool                                             flipped_ = false;
+    std::int32_t                                     align_pixels_ = 1;  ///< of the display's copies
+    std::uint8_t                                     next_band_    = 0;
+    brick::interfaces::display::WritablePixelBuffer  frame_        = {};  ///< of the buffer drawn into
+    std::array<DirtyRegion, kMaxBuffers>             stale_        = {};  ///< changed since the buffer was drawn
+    std::uint8_t                                     shown_        = 0;
+    std::uint8_t                                     before_       = 0;  ///< shown until the last flush
+    bool                                             started_      = false;
+    bool                                             flipped_      = false;
 };
 
 }  // namespace brick::ui

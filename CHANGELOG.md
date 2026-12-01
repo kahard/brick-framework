@@ -93,6 +93,16 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   480×480 z dwoma buforami ma teraz bufory bounce (10 linii, ok. 6–7% CPU),
   a bez nich sterownik kopiuje procesorem.
 
+### Fixed
+
+- ESP32 (widziane na CYD i na ESP32-S2, koprocesorze ST-1656): hotspot
+  włączony przy działającej stacji Wi-Fi zostawał w stanie `down`.
+  Ustawienia hotspotu restartują go (`AP_STOP`, `AP_START`), a drugie
+  `AP_START` było pomijane. Adres hotspotu był wtedy niedostępny (w logu
+  sprawdzenia płytki 0.0.0.0), a strona konfiguracji Wi-Fi nie uruchamiała
+  swojego DNS-a przechwytującego. `EspWifiAccessPoint` pamięta teraz, że
+  hotspot ma działać, od `start()` do `stop()`.
+
 ## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
 
 ### Changed (niekompatybilne z 0.2.x)

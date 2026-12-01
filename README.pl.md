@@ -16,7 +16,8 @@ English version: [README.md](README.md).
   `brick::Status`, systemy plików bez alokacji); szczegóły w
   [CHANGELOG.md](CHANGELOG.md).
 - Ostatnie stabilne wydanie: **v0.2.1** (2026-08-21).
-- Aplikacje sprzętowe i testy dymne dla każdej płytki są w
+- Sprawdzenie płytki (każda część w jednej rundzie) i dema dla każdej płytki
+  są w
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 
 ## Co dostaje aplikacja

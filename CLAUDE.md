@@ -9,7 +9,7 @@ framework offers, per platform and board: [README.md](README.md) (Polish:
 | Repository | Role |
 |---|---|
 | `brick-framework` (this one, public) | interfaces, core, platforms, public boards (`boards/`, imported from the former `brick-boards` repo by git subtree on 2026-10-29) |
-| `brick-test-apps` | hardware smoke tests and demos per board, shared application code (`apps/shared`: benchmark, network test, camera viewer and its Python server); this repo is its `libs/brick` submodule |
+| `brick-test-apps` | a board check per board (every part of the board in one round) and demos, shared application code (`apps/shared`: board checks, benchmark, camera viewer and its Python server); this repo is its `libs/brick` submodule |
 | `brick-boards-private` (private) | boards of non-public hardware (ST-280 STM32F1, ST-1656 STM32H7) |
 | `brick-test-apps-private` (private) | applications for those boards; submodules `libs/brick`, `libs/brick-boards-private`, `libs/brick-test-apps` |
 

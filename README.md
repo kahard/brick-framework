@@ -15,7 +15,8 @@ Polish version: [README.pl.md](README.pl.md).
   `v0.3.0-rc.2`. 0.3.0 breaks the 0.2 API (`brick::Status` results,
   allocation-free file systems); see [CHANGELOG.md](CHANGELOG.md).
 - Last stable release: **v0.2.1** (2026-08-21).
-- Hardware applications and smoke tests for every board are in
+- A board check (every part of the board in one round) and demos for every
+  board are in
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 
 ## What it gives an application

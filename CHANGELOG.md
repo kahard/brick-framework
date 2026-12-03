@@ -165,6 +165,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 - dokumentacja: README opisuje funkcje, platformy i płytki (tabele), wersja
   polska w `README.pl.md`, `CLAUDE.md` z mapą repozytoriów BRICK, miejscem
   na kod, komendami i zasadami,
+- `NorFlashCatalog` (`brick/core/storage`): producent, model i rozmiar
+  pamięci NOR z jej ID JEDEC; tabela układów do rozszerzania, w niej oba
+  układy spotkane na ST-1656 (Winbond W25Q64, EF 40 17, i Fudan FM25Q64,
+  A1 40 17); rozmiar nieznanego modelu z bajtu pojemności; sterowniki nadal
+  nie sprawdzają ID, a diagnostyka nazywa układ,
 
 ### Changed (wydajność grafiki, bez zmiany API)
 

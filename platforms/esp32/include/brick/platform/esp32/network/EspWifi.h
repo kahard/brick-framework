@@ -111,6 +111,8 @@ private:
     esp_netif_t*                                netif_ = nullptr;
     std::atomic<interfaces::network::LinkState> state_{ interfaces::network::LinkState::down };
     std::atomic<std::uint8_t>                   clients_{ 0 };
+    /// Between start() and stop(): AP_START means up, AP_STOP is a restart.
+    std::atomic<bool> wanted_{ false };
     /// The radio ignored the hotspot settings once (old co-processor firmware):
     /// start() no longer turns an open default hotspot on.
     bool settings_ignored_ = false;

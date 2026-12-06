@@ -32,6 +32,7 @@ add_library(brick_core STATIC
     libs/core/src/HttpServer.cpp
     libs/core/src/Ipv4.cpp
     libs/core/src/NetworkSelector.cpp
+    libs/core/src/NorFlashCatalog.cpp
     libs/core/src/PcmSource.cpp
     libs/core/src/PeriodicAudioPlayer.cpp
     libs/core/src/PeriodicTimer.cpp

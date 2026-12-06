@@ -46,7 +46,13 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   klatka rysowana z samych zmian jest identyczna z rysowaną od zera
   (sprawdzają to testy).
 
-## [0.3.0] - kandydat 0.3.0-rc.3 (2026-11-29), przed testem sprzętowym
+## [0.3.0] - 2026-12-06
+
+Sprawdzone na sprzęcie: kandydat 0.3.0-rc.3 na każdej płytce (aplikacje
+testowe, 2026-11-29 do 2026-12-03), kandydat 0.3.0-rc.4 w zmienionych
+częściach (hotspot ESP32, nazwy układów flash NOR; 2026-12-06). Wyniki są
+w `TEST_MATRIX.md` repozytorium
+[`brick-test-apps`](https://github.com/kahard/brick-test-apps/blob/master/TEST_MATRIX.md).
 
 ### Changed (niekompatybilne z 0.2.x)
 
@@ -209,6 +215,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 - dokumentacja: README opisuje funkcje, platformy i płytki (tabele), wersja
   polska w `README.pl.md`, `CLAUDE.md` z mapą repozytoriów BRICK, miejscem
   na kod, komendami i zasadami,
+- `NorFlashCatalog` (`brick/core/storage`): producent, model i rozmiar
+  pamięci NOR z jej ID JEDEC; tabela układów do rozszerzania, w niej oba
+  układy spotkane na ST-1656 (Winbond W25Q64, EF 40 17, i Fudan FM25Q64,
+  A1 40 17); rozmiar nieznanego modelu z bajtu pojemności; sterowniki nadal
+  nie sprawdzają ID, a diagnostyka nazywa układ,
 
 ### Changed (wydajność grafiki, bez zmiany API)
 
@@ -274,6 +285,13 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   OK i zostawia własny, otwarty hotspot `ESP_xxxxxx`); `EspWifiAccessPoint`
   sprawdza teraz ustawienia po zapisie, taki hotspot zamyka i zwraca
   `not_supported`, zamiast zostawić otwartą stronę konfiguracji,
+- ESP32 (widziane na CYD i na ESP32-S2, koprocesorze ST-1656): hotspot
+  włączony przy działającej stacji Wi-Fi zostawał w stanie `down`.
+  Ustawienia hotspotu restartują go (`AP_STOP`, `AP_START`), a drugie
+  `AP_START` było pomijane. Adres hotspotu był wtedy niedostępny (0.0.0.0),
+  a strona konfiguracji Wi-Fi nie uruchamiała swojego DNS-a
+  przechwytującego. `EspWifiAccessPoint` pamięta teraz, że hotspot ma
+  działać, od `start()` do `stop()`,
 - ILI9341: oczekiwanie na transfer SPI ma limit czasu, a kolejkowane
   deskryptory SPI nie leżą już na stosie (po błędzie DMA czytał nadpisaną pamięć),
 - GT911: flaga nowej próbki jest czyszczona po odczycie punktów,

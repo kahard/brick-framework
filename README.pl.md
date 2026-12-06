@@ -11,11 +11,11 @@ English version: [README.md](README.md).
 
 ## Stan
 
-- Trwają prace nad **0.3.0**: `VERSION` to `0.3.0-rc.2`, są tagi
-  `v0.3.0-rc.1` i `v0.3.0-rc.2`. 0.3.0 zmienia API z 0.2 (wyniki jako
-  `brick::Status`, systemy plików bez alokacji); szczegóły w
-  [CHANGELOG.md](CHANGELOG.md).
-- Ostatnie stabilne wydanie: **v0.2.1** (2026-08-21).
+- Aktualne wydanie: **v0.3.0** (2026-12-06), sprawdzone na każdej płytce.
+  Zmienia API z 0.2 (wyniki jako `brick::Status`, systemy plików bez
+  alokacji); szczegóły w [CHANGELOG.md](CHANGELOG.md).
+- Na `develop` trwają prace nad **0.4.0**: `VERSION` to `0.4.0-dev`.
+- Poprzednie wydanie: v0.2.1 (2026-08-21).
 - Aplikacje sprzętowe i testy dymne dla każdej płytki są w
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 
@@ -27,7 +27,7 @@ English version: [README.md](README.md).
 | Wyświetlacz | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, bufory pikseli | `Screen` (wypełnianie, tekst, kanwy), profile kolorów RGB565, kopie między buforami ramki, assety (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), adaptery LVGL 9 (PARTIAL, DIRECT, FULL, bez rwania: RAM + flip); własne GUI `brick::ui` w budowie: `Canvas` (wygładzone zaokrąglone kształty, cienie, gradienty z ditheringiem, przyciemnianie, barwione ikony, tekst UTF-8), drzewo widżetów z odświeżaniem zmienionych prostokątów, dotyk, widżety (przyciski, suwaki, przełączniki, wybory, listy, przyciemnienie), trzy motywy przełączane w czasie pracy, animacje i przejścia ekranów, wyjścia na wyświetlacze pasami i z buforami ramki oraz `brick_ui_assets.py` (czcionki, ikony SVG/PNG, obrazy) |
 | Wejścia | `ITouchscreen`, `IButton` | `TouchMapper` (kalibracja, obrót), `DragSlider` |
 | Dźwięk | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | strumień PCM (`ToneSource`, `WavSource`, `PcmPlayer`), dekodowanie WAV, `BeepSequence` |
-| Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji |
+| Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji, `NorFlashCatalog` (producent, model i rozmiar z ID JEDEC) |
 | Sieć | `INetworkInterface`, `IWifiStation`, `IWifiAccessPoint`, `IDnsResolver`, `ITcpSocket`, `ITcpListener`, `IUdpSocket` | `WifiManager` (najsilniejsza znana sieć, ponawianie, hotspot zapasowy), `NetworkSelector` (Ethernet przed Wi-Fi), `HttpProbe`, `HttpServer` (także duże treści zapytań), strona konfiguracji Wi-Fi (`WifiSetupPortal`, `CaptiveDns`, `WifiCredentialStore`) |
 | Koprocesor Wi-Fi | powyższe interfejsy sieciowe, `ISerialPort` | `SerialPacketLink` (SLIP, CRC-16, selektywne powtarzanie), `RemoteNetworkHost` / `RemoteNetworkDevice`: mikrokontroler bez radia używa ESP32 na UART-cie jako swojej sieci |
 | System | `IFirmwareUpdate`, `IMemoryProvider`, `ILogger`, `IClock`, `ITimeProvider` | aktualizacja programu koprocesora przez łącze, `MemoryBlock`, `SerialLogger`, `NullLogger`, `PeriodicTimer`, `Timer` |

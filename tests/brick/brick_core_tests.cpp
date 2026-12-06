@@ -23,6 +23,7 @@
 #include "brick/core/input/DragSlider.h"
 #include "brick/core/input/TouchMapper.h"
 #include "brick/core/logging/SerialLogger.h"
+#include "brick/core/storage/NorFlashCatalog.h"
 #include "brick/core/timing/PeriodicTimer.h"
 #include "brick/interfaces/display/DisplayCapabilities.h"
 #include "brick/interfaces/display/DisplayRect.h"
@@ -656,6 +657,70 @@ void log_line(brick::core::logging::SerialLogger& logger, const char* format, ..
     va_end(args);
 }
 
+void test_nor_flash_catalog()
+{
+    using brick::core::storage::describe_nor_flash;
+    using brick::core::storage::format_nor_flash;
+    using brick::core::storage::kNorFlashTextCapacity;
+    using brick::interfaces::storage::JedecId;
+    constexpr std::uint32_t kMiB = 1024U * 1024U;
+
+    // Both chips seen on the ST-1656, by the whole ID.
+    auto info = describe_nor_flash(JedecId{ 0xEF, 0x40, 0x17 });
+    assert(std::strcmp(info.vendor, "Winbond") == 0 && std::strcmp(info.model, "W25Q64") == 0);
+    assert(info.size_bytes == 8U * kMiB);
+    info = describe_nor_flash(JedecId{ 0xA1, 0x40, 0x17 });
+    assert(std::strcmp(info.vendor, "Fudan") == 0 && std::strcmp(info.model, "FM25Q64") == 0);
+    assert(info.size_bytes == 8U * kMiB);
+
+    // A known vendor with an unknown model: the size from the capacity byte.
+    info = describe_nor_flash(JedecId{ 0xEF, 0x40, 0x19 });
+    assert(std::strcmp(info.vendor, "Winbond") == 0 && info.model == nullptr && info.size_bytes == 32U * kMiB);
+    // An unknown vendor, and a capacity byte that is not a power of two.
+    info = describe_nor_flash(JedecId{ 0x12, 0x34, 0x16 });
+    assert(info.vendor == nullptr && info.model == nullptr && info.size_bytes == 4U * kMiB);
+    info = describe_nor_flash(JedecId{ 0xEF, 0x40, 0x05 });
+    assert(info.size_bytes == 0);
+    // No chip answered: MISO stuck high or low.
+    info = describe_nor_flash(JedecId{ 0xFF, 0xFF, 0xFF });
+    assert(info.vendor == nullptr && info.model == nullptr && info.size_bytes == 0);
+    info = describe_nor_flash(JedecId{ 0x00, 0x00, 0x00 });
+    assert(info.vendor == nullptr && info.size_bytes == 0);
+
+    char text[kNorFlashTextCapacity];
+    assert(format_nor_flash(JedecId{ 0xEF, 0x40, 0x17 }, text, sizeof(text)) == Status::ok);
+    assert(std::strcmp(text, "Winbond W25Q64, 8 MiB") == 0);
+    assert(format_nor_flash(JedecId{ 0xA1, 0x40, 0x17 }, text, sizeof(text)) == Status::ok);
+    assert(std::strcmp(text, "Fudan FM25Q64, 8 MiB") == 0);
+    assert(format_nor_flash(JedecId{ 0xC8, 0x40, 0x05 }, text, sizeof(text)) == Status::ok);
+    assert(std::strcmp(text, "GigaDevice (model not in the catalog), size unknown") == 0);
+    assert(format_nor_flash(JedecId{ 0x12, 0x34, 0x12 }, text, sizeof(text)) == Status::ok);
+    assert(std::strcmp(text, "manufacturer 0x12 not in the catalog, 256 KiB") == 0);
+    assert(format_nor_flash(JedecId{ 0xFF, 0xFF, 0xFF }, text, sizeof(text)) == Status::ok);
+    assert(std::strcmp(text, "no chip") == 0);
+    assert(format_nor_flash(JedecId{ 0xEF, 0x40, 0x17 }, text, kNorFlashTextCapacity - 1) == Status::no_memory);
+    assert(format_nor_flash(JedecId{ 0xEF, 0x40, 0x17 }, nullptr, sizeof(text)) == Status::invalid_argument);
+
+    // Every catalog entry: a known vendor, a unique ID, a size the text fits.
+    const std::size_t count = brick::core::storage::nor_flash_chip_count();
+    assert(count >= 2);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto& chip = brick::core::storage::nor_flash_chip(i);
+        assert(chip.vendor != nullptr && chip.model != nullptr && chip.size_bytes != 0);
+        for (std::size_t j = i + 1; j < count; ++j)
+        {
+            const auto& other = brick::core::storage::nor_flash_chip(j);
+            assert(chip.manufacturer != other.manufacturer || chip.memory_type != other.memory_type
+                   || chip.capacity != other.capacity);
+        }
+        const JedecId id{ chip.manufacturer, chip.memory_type, chip.capacity };
+        assert(format_nor_flash(id, text, sizeof(text)) == Status::ok);
+        assert(std::strstr(text, chip.model) != nullptr);
+    }
+    assert(brick::core::storage::nor_flash_chip(count).model == nullptr);
+}
+
 void test_serial_logger()
 {
     brick::mocks::FakeSerialPort       port;
@@ -979,6 +1044,7 @@ int main()
     test_drag_slider();
     test_beep_sequence();
     test_serial_logger();
+    test_nor_flash_catalog();
     test_asset_streamer();
     test_asset_streamer_pipelined();
     test_asset_streamer_padded_rows();

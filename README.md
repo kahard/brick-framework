@@ -11,10 +11,11 @@ Polish version: [README.pl.md](README.pl.md).
 
 ## Status
 
-- Work towards **0.3.0**: `VERSION` is `0.3.0-rc.2`, tags `v0.3.0-rc.1` and
-  `v0.3.0-rc.2`. 0.3.0 breaks the 0.2 API (`brick::Status` results,
-  allocation-free file systems); see [CHANGELOG.md](CHANGELOG.md).
-- Last stable release: **v0.2.1** (2026-08-21).
+- Current release: **v0.3.0** (2026-12-06), checked on every board. It
+  breaks the 0.2 API (`brick::Status` results, allocation-free file
+  systems); see [CHANGELOG.md](CHANGELOG.md).
+- Work towards **0.4.0** on `develop`: `VERSION` is `0.4.0-dev`.
+- Previous release: v0.2.1 (2026-08-21).
 - A board check (every part of the board in one round) and demos for every
   board are in
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
@@ -27,7 +28,7 @@ Polish version: [README.pl.md](README.pl.md).
 | Display | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, pixel buffers | `Screen` (fill, text, canvases), RGB565 colour profiles, frame-buffer copies, assets (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), LVGL 9 adapters (PARTIAL, DIRECT, FULL, tear-free RAM + flip); own GUI Lico (`brick::ui`) in progress: `Canvas` (antialiased rounded shapes, shadows, dithered gradients, scrims, tinted icons, UTF-8 text), widget tree with dirty rectangles, layouts (anchors, rows and columns that wrap, content and fill sizes), touch, widgets (buttons, containers that are buttons, sliders, switches, choices, lists, scrims, levels), three themes switched at run time, animations and screen transitions, outputs to band and frame-buffer displays, and `brick_ui_assets.py` (fonts, SVG/PNG icons, images) |
 | Input | `ITouchscreen`, `IButton` | `TouchMapper` (calibration, rotation), `DragSlider` |
 | Audio | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | streaming PCM (`ToneSource`, `WavSource`, `PcmPlayer`), WAV decoding, `BeepSequence` |
-| Storage | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, allocation-free file handles |
+| Storage | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, allocation-free file handles, `NorFlashCatalog` (vendor, model and size from a JEDEC ID) |
 | Network | `INetworkInterface`, `IWifiStation`, `IWifiAccessPoint`, `IDnsResolver`, `ITcpSocket`, `ITcpListener`, `IUdpSocket` | `WifiManager` (best known network, retries, fallback hotspot), `NetworkSelector` (Ethernet before Wi-Fi), `HttpProbe`, `HttpServer` (also large request bodies), Wi-Fi setup page (`WifiSetupPortal`, `CaptiveDns`, `WifiCredentialStore`) |
 | Wi-Fi co-processor | the network interfaces above, `ISerialPort` | `SerialPacketLink` (SLIP, CRC-16, selective repeat), `RemoteNetworkHost` / `RemoteNetworkDevice`: an MCU without a radio uses an ESP32 on a UART as its network |
 | System | `IFirmwareUpdate`, `IMemoryProvider`, `ILogger`, `IClock`, `ITimeProvider` | firmware update of a co-processor over the link, `MemoryBlock`, `SerialLogger`, `NullLogger`, `PeriodicTimer`, `Timer` |

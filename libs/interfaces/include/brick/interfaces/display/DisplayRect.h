@@ -16,7 +16,8 @@ struct DisplayRect
 
     constexpr bool contains(DisplayRect other) const
     {
-        return other.x >= x && other.y >= y && other.x + other.width <= x + width && other.y + other.height <= y + height;
+        return other.x >= x && other.y >= y && other.x + other.width <= x + width
+               && other.y + other.height <= y + height;
     }
 };
 

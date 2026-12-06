@@ -27,10 +27,9 @@ def write_manifest(stream: TextIO, records: list[tuple[str, Path, int, int, str,
 
 def write_c_source(path: Path, symbol: str, data: bytes) -> None:
     lines = [
-        '#include "asset_bundle.h"',
-        "#include <pgmspace.h>",
+        "#include <cstdint>",
         "",
-        f"const std::uint8_t PROGMEM {symbol}[] = {{",
+        f"extern const std::uint8_t {symbol}[] = {{",
     ]
     for offset in range(0, len(data), 16):
         chunk = data[offset : offset + 16]
@@ -114,11 +113,16 @@ def main() -> int:
         "#include <cstdint>",
         '#include "brick/core/image/AssetBundle.h"',
         "",
+    ]
+    if args.c_symbol is not None:
+        lines += [f"extern const std::uint8_t {identifier(args.c_symbol)}[];", ""]
+    lines += [
         "namespace generated_assets {",
         "enum class Id : std::uint32_t {",
     ]
-    for index, record in enumerate(records, start=1):
+    for index, record in enumerate(records):
         lines.append(f"    {record[0]} = {index},")
+    lines.append(f"    count = {len(records)},")
     lines += [
         "};",
         "",
@@ -137,11 +141,20 @@ def main() -> int:
     lines += [
         "};",
         "inline constexpr std::size_t entry_count = sizeof(entries) / sizeof(entries[0]);",
-        "inline const brick::interfaces::display::AssetDescriptor* find(Id id) {",
-        "    for (std::size_t index = 0; index < entry_count; ++index)",
-        "        if (entries[index].id == static_cast<std::uint32_t>(id)) return &entries[index];",
-        "    return nullptr;",
+        "inline const brick::interfaces::display::AssetDescriptor* get(Id id) {",
+        "    const auto index = static_cast<std::size_t>(id);",
+        "    return index < entry_count ? &entries[index] : nullptr;",
         "}",
+    ]
+    if args.c_symbol is not None:
+        c_symbol = identifier(args.c_symbol)
+        lines += [
+            "",
+            "inline brick::core::image::AssetBundle bundle() {",
+            f"    return {{::{c_symbol}, bundle_size, entries, entry_count}};",
+            "}",
+        ]
+    lines += [
         "}  // namespace generated_assets",
         "",
     ]

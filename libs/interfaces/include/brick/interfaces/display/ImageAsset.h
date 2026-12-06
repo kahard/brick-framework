@@ -10,12 +10,12 @@ namespace brick::interfaces::display
 
 struct ImageAsset
 {
-    const std::uint8_t* data          = nullptr;
-    std::uint32_t        width        = 0;
-    std::uint32_t        height       = 0;
-    std::size_t          stride_bytes = 0;
-    std::size_t          data_size    = 0;
-    PixelFormat          format       = PixelFormat::rgb565;
+    const std::uint8_t* data         = nullptr;
+    std::uint32_t       width        = 0;
+    std::uint32_t       height       = 0;
+    std::size_t         stride_bytes = 0;
+    std::size_t         data_size    = 0;
+    PixelFormat         format       = PixelFormat::rgb565;
 
     constexpr bool valid() const
     {

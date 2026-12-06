@@ -2,6 +2,8 @@
 
 Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 
+## [Unreleased]
+
 ## [0.3.0] - 2026-12-06
 
 Sprawdzone na sprzęcie: kandydat 0.3.0-rc.3 na każdej płytce (aplikacje

@@ -14,6 +14,7 @@ English version: [README.md](README.md).
 - Aktualne wydanie: **v0.3.0** (2026-12-06), sprawdzone na każdej płytce.
   Zmienia API z 0.2 (wyniki jako `brick::Status`, systemy plików bez
   alokacji); szczegóły w [CHANGELOG.md](CHANGELOG.md).
+- Na `develop` trwają prace nad **0.4.0**: `VERSION` to `0.4.0-dev`.
 - Poprzednie wydanie: v0.2.1 (2026-08-21).
 - Aplikacje sprzętowe i testy dymne dla każdej płytki są w
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).

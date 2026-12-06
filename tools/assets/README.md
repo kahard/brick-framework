@@ -1,5 +1,44 @@
 # BRICK asset tools
 
+## brick::ui assets (fonts, icons, images)
+
+`brick_ui_assets.py` turns a TOML manifest into one C++ header with
+`brick::ui::Font` and `brick::ui::Image` objects for
+[`libs/ui`](../../libs/ui/README.md). Paths in the manifest are relative to it:
+
+```toml
+namespace = "demo::assets"
+output    = "src/generated/ui_assets.h"
+
+[[font]]
+name   = "title"                         # kTitle
+file   = "fonts/Inter.ttf"               # variable fonts too
+size   = 17
+weight = 600                             # the wght axis; opsz follows the size
+chars  = ["ascii", "polish", "marks"]    # sets or the characters themselves
+
+[[icon]]                                 # a4 mask, drawn in any colour
+name   = "pause"
+file   = "icons/pause.svg"               # SVG or PNG
+size   = 22
+stroke = 2                               # stroke icons: the SVG's stroke-width
+
+[[image]]
+name   = "logo"
+file   = "images/logo.png"
+format = "rgb565a8"                      # rgb565, rgb565a8, a8, a4
+width  = 120
+```
+
+```powershell
+python tools/assets/brick_ui_assets.py assets/ui.toml
+```
+
+It prints the size of every asset, writes the header only when it changed,
+and names the characters a font lacks. Glyphs and masks have 4 bits per pixel;
+the data is `BRICK_PROGMEM`. SVG files need `resvg-py` and PNG files Pillow,
+both installed by `make setup`. Tests: `python tools/assets/test_brick_ui_assets.py`.
+
 ## LVGL fonts
 
 `generate_lvgl_font.py` converts a TrueType, OpenType or WOFF font to an LVGL

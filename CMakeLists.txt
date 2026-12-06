@@ -55,6 +55,17 @@ target_include_directories(brick_core PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/libs/interfaces/include")
 target_link_libraries(brick_core PUBLIC BRICK::Interfaces)
 
+# brick::ui: the framework's own light GUI (drawing, fonts, images).
+add_library(brick_ui STATIC
+    libs/ui/src/Canvas.cpp
+    libs/ui/src/Font.cpp)
+add_library(BRICK::Ui ALIAS brick_ui)
+target_compile_features(brick_ui PUBLIC cxx_std_17)
+target_compile_options(brick_ui PRIVATE -Wall -Wextra -Werror)
+target_include_directories(brick_ui PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/libs/ui/include")
+target_link_libraries(brick_ui PUBLIC BRICK::Core)
+
 add_library(brick_platform_esp32 INTERFACE)
 add_library(BRICK::PlatformESP32 ALIAS brick_platform_esp32)
 target_include_directories(brick_platform_esp32 INTERFACE
@@ -161,6 +172,11 @@ if(BRICK_BUILD_TESTS)
   target_compile_options(brick_setup_portal_tests PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(brick_setup_portal_tests PRIVATE BRICK::Core BRICK::Mocks)
   add_test(NAME brick_setup_portal_tests COMMAND brick_setup_portal_tests)
+  add_executable(brick_ui_tests tests/brick/brick_ui_tests.cpp)
+  target_compile_features(brick_ui_tests PRIVATE cxx_std_17)
+  target_compile_options(brick_ui_tests PRIVATE -Wall -Wextra -Werror)
+  target_link_libraries(brick_ui_tests PRIVATE BRICK::Ui)
+  add_test(NAME brick_ui_tests COMMAND brick_ui_tests)
   if(BRICK_BUILD_PC)
     brick_add_simulator(brick_pc_tests tests/pc/pc_platform_tests.cpp)
     target_compile_options(brick_pc_tests PRIVATE -Wall -Wextra -Werror)

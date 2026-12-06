@@ -21,10 +21,10 @@ English version: [README.md](README.md).
 
 ## Co dostaje aplikacja
 
-| Obszar | Interfejsy (`libs/interfaces`) | Części przenośne (`libs/core`, `libs/lvgl`) |
+| Obszar | Interfejsy (`libs/interfaces`) | Części przenośne (`libs/core`, `libs/ui`, `libs/lvgl`) |
 |---|---|---|
 | Aplikacja i płytka | `IBoard`, `BoardDescriptor` | kontrakt `Status initialize(); void update();`, płytki jako `<Nazwa>BoardTemplate<Features>` |
-| Wyświetlacz | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, bufory pikseli | `Screen` (wypełnianie, tekst, kanwy), profile kolorów RGB565, kopie między buforami ramki, assety (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), adaptery LVGL 9 (PARTIAL, DIRECT, FULL, bez rwania: RAM + flip) |
+| Wyświetlacz | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, bufory pikseli | `Screen` (wypełnianie, tekst, kanwy), profile kolorów RGB565, kopie między buforami ramki, assety (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), adaptery LVGL 9 (PARTIAL, DIRECT, FULL, bez rwania: RAM + flip); własne GUI `brick::ui` w budowie: `Canvas` (wygładzone zaokrąglone kształty, cienie, gradienty z ditheringiem, przyciemnianie, barwione ikony, tekst UTF-8) i `brick_ui_assets.py` (czcionki, ikony SVG/PNG, obrazy) |
 | Wejścia | `ITouchscreen`, `IButton` | `TouchMapper` (kalibracja, obrót), `DragSlider` |
 | Dźwięk | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | strumień PCM (`ToneSource`, `WavSource`, `PcmPlayer`), dekodowanie WAV, `BeepSequence` |
 | Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji, `NorFlashCatalog` (producent, model i rozmiar z ID JEDEC) |
@@ -78,6 +78,7 @@ brick-framework/
 ├── libs/
 │   ├── interfaces/   małe kontrakty (same nagłówki, BRICK::Interfaces)
 │   ├── core/         przenośne algorytmy i komponenty (BRICK::Core)
+│   ├── ui/           własne lekkie GUI: rysowanie, czcionki, obrazy (BRICK::Ui)
 │   ├── lvgl/         adaptery LVGL 9 dla wyświetlacza i dotyku (BRICK::Lvgl)
 │   ├── mocks/        atrapy testowe zapisujące wywołania (BRICK::Mocks)
 │   └── rules/        sprawdzanie zasad kodu embedded (brick_rules.py)

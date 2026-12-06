@@ -1,5 +1,8 @@
 #include "brick/ui/Canvas.h"
 
+#include <array>
+#include <cstddef>
+
 #include "brick/core/display/Rgb565Pixels.h"
 #include "brick/core/memory/ProgramMemory.h"
 
@@ -324,23 +327,29 @@ void Canvas::gradient(Rect area, Color top_color, Alpha top_alpha, Color bottom_
         if (opacity >= 255)
         {
             // Opaque: the colour itself is dithered, so that 5 and 6 bits per
-            // channel do not show as bands.
-            const std::int32_t to    = t;
-            const std::int32_t red   = red8(top_color) + (red8(bottom_color) - red8(top_color)) * to / 255;
-            const std::int32_t green = green8(top_color) + (green8(bottom_color) - green8(top_color)) * to / 255;
-            const std::int32_t blue  = blue8(top_color) + (blue8(bottom_color) - blue8(top_color)) * to / 255;
-            for (std::int32_t x = part.left(); x < part.right(); ++x, ++pixel)
+            // channel do not show as bands. The dither repeats every 4
+            // columns: the row's 4 colours are computed once.
+            const std::int32_t   red   = red8(top_color) + (red8(bottom_color) - red8(top_color)) * t / 255;
+            const std::int32_t   green = green8(top_color) + (green8(bottom_color) - green8(top_color)) * t / 255;
+            const std::int32_t   blue  = blue8(top_color) + (blue8(bottom_color) - blue8(top_color)) * t / 255;
+            std::array<Color, 4> pattern{};
+            for (std::size_t column = 0; column < pattern.size(); ++column)
             {
-                const std::int32_t step = dither[x & 3];
-                *pixel                  = static_cast<Color>((minimum((red + step) >> 3, 31) << 11)
-                                            | (minimum((green + (step >> 1)) >> 2, 63) << 5)
-                                            | minimum((blue + step) >> 3, 31));
+                const std::int32_t step = dither[column];
+                pattern[column]         = static_cast<Color>((minimum((red + step) >> 3, 31) << 11)
+                                                     | (minimum((green + (step >> 1)) >> 2, 63) << 5)
+                                                     | minimum((blue + step) >> 3, 31));
             }
+            for (std::int32_t x = part.left(); x < part.right(); ++x, ++pixel)
+                *pixel = pattern[static_cast<std::size_t>(x & 3)];
             continue;
         }
+        std::array<std::uint32_t, 4> alphas{};
+        for (std::size_t column = 0; column < alphas.size(); ++column)
+            alphas[column] = static_cast<std::uint32_t>(opacity + dither[column]) >> 3U;
         for (std::int32_t x = part.left(); x < part.right(); ++x, ++pixel)
         {
-            const auto alpha32 = static_cast<std::uint32_t>(opacity + dither[x & 3]) >> 3U;
+            const std::uint32_t alpha32 = alphas[static_cast<std::size_t>(x & 3)];
             if (alpha32 != 0)
                 *pixel = blend32(*pixel, color, alpha32);
         }

@@ -11,11 +11,11 @@ English version: [README.md](README.md).
 
 ## Stan
 
-- Trwają prace nad **0.3.0**: `VERSION` to `0.3.0-rc.2`, są tagi
-  `v0.3.0-rc.1` i `v0.3.0-rc.2`. 0.3.0 zmienia API z 0.2 (wyniki jako
-  `brick::Status`, systemy plików bez alokacji); szczegóły w
-  [CHANGELOG.md](CHANGELOG.md).
-- Ostatnie stabilne wydanie: **v0.2.1** (2026-08-21).
+- Aktualne wydanie: **v0.3.0** (2026-12-06), sprawdzone na każdej płytce.
+  Zmienia API z 0.2 (wyniki jako `brick::Status`, systemy plików bez
+  alokacji); szczegóły w [CHANGELOG.md](CHANGELOG.md).
+- Na `develop` trwają prace nad **0.4.0**: `VERSION` to `0.4.0-dev`.
+- Poprzednie wydanie: v0.2.1 (2026-08-21).
 - Aplikacje sprzętowe i testy dymne dla każdej płytki są w
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 

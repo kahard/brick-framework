@@ -2,7 +2,15 @@
 
 Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
 
-## [0.3.0] - kandydat 0.3.0-rc.4 (2026-12-03), przed testem sprzętowym
+## [Unreleased]
+
+## [0.3.0] - 2026-12-06
+
+Sprawdzone na sprzęcie: kandydat 0.3.0-rc.3 na każdej płytce (aplikacje
+testowe, 2026-11-29 do 2026-12-03), kandydat 0.3.0-rc.4 w zmienionych
+częściach (hotspot ESP32, nazwy układów flash NOR; 2026-12-06). Wyniki są
+w `TEST_MATRIX.md` repozytorium
+[`brick-test-apps`](https://github.com/kahard/brick-test-apps/blob/master/TEST_MATRIX.md).
 
 ### Changed (niekompatybilne z 0.2.x)
 

@@ -27,13 +27,14 @@ struct LtdcTiming
     bool          pclk_inverted     = false;
 };
 
-/// The pixel clock from PLL3 R.
+/// The pixel clock from PLL3 R. PLL3 Q is switched on too, for the USB core
+/// (Stm32UsbHost), which needs 48 MHz there.
 struct LtdcClock
 {
     std::uint32_t pll3_m           = 1;
     std::uint32_t pll3_n           = 48;
     std::uint32_t pll3_p           = 8;
-    std::uint32_t pll3_q           = 8;
+    std::uint32_t pll3_q           = 8;  ///< 8 MHz x 48 / 8 = 48 MHz
     std::uint32_t pll3_r           = 16;
     std::uint32_t pll3_input_range = RCC_PLL3VCIRANGE_3;
 };

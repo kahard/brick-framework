@@ -9,7 +9,7 @@ framework offers, per platform and board: [README.md](README.md) (Polish:
 | Repository | Role |
 |---|---|
 | `brick-framework` (this one, public) | interfaces, core, platforms, public boards (`boards/`, imported from the former `brick-boards` repo by git subtree on 2026-10-29) |
-| `brick-test-apps` | hardware smoke tests and demos per board, shared application code (`apps/shared`: benchmark, network test, camera viewer and its Python server); this repo is its `libs/brick` submodule |
+| `brick-test-apps` | a board check per board (every part of the board in one round) and demos, shared application code (`apps/shared`: board checks, benchmark, camera viewer and its Python server); this repo is its `libs/brick` submodule |
 | `brick-boards-private` (private) | boards of non-public hardware (ST-280 STM32F1, ST-1656 STM32H7) |
 | `brick-test-apps-private` (private) | applications for those boards; submodules `libs/brick`, `libs/brick-boards-private`, `libs/brick-test-apps` |
 
@@ -24,9 +24,12 @@ framework first, then boards, public apps, private apps.
   needs a real user, ideally two.
 - `libs/core` (`brick::core::<area>`): portable logic. Depends on interfaces
   only: no ESP-IDF, Arduino, HAL, LVGL, OS headers.
-- `libs/ui` (`brick::ui`): the own light GUI (drawing, fonts, images; widgets
-  and animations to come). Depends on interfaces and core; fixed point only.
-  Its assets come from `tools/assets/brick_ui_assets.py` (TOML manifest).
+- `libs/ui` (`brick::ui`, named Lico): the own light GUI (drawing, fonts,
+  images, a widget tree with dirty rectangles, layouts, touch, widgets,
+  themes as constexpr data, animations). Depends on interfaces and core;
+  fixed point only. It replaces LVGL from 0.4.0 (0.3.0 is the last with it).
+  `Widget` is the one base class outside the I<Name> rule (allowed in its
+  header). Its assets come from `tools/assets/brick_ui_assets.py`.
 - `libs/lvgl` (`brick::lvgl`): LVGL 9 adapters over the interfaces.
 - `platforms/<p>` (`brick::platform::esp32`, `::esp8266`, `::stm32::f1`,
   `::stm32::h7`, `::pc`): SDK-bound implementations. STM32 is split per

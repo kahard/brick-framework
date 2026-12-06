@@ -1,5 +1,8 @@
 #include "brick/ui/Canvas.h"
 
+#include <array>
+#include <cstddef>
+
 #include "brick/core/display/Rgb565Pixels.h"
 #include "brick/core/memory/ProgramMemory.h"
 
@@ -68,6 +71,13 @@ namespace
         return result;
     }
 
+    /// The square root rounded up.
+    std::uint32_t root_up(std::uint32_t value)
+    {
+        const std::uint32_t root = square_root(value);
+        return root * root < value ? root + 1U : root;
+    }
+
     std::uint8_t read_byte(const std::uint8_t* address)
     {
         return static_cast<std::uint8_t>(brick_progmem_read_byte(address));
@@ -94,6 +104,10 @@ struct Canvas::Shape
     // edges that coverage there depends on the row only.
     std::int32_t left_end    = 0;
     std::int32_t right_start = 0;
+    // from_distance() is full at full_at and closer, nothing at zero_at and
+    // further (its rounding included: not always half the fade).
+    std::int32_t full_at = 0;
+    std::int32_t zero_at = 0;
 
     Shape(Rect area, Radii radii, std::int32_t feather_sub)
     {
@@ -120,6 +134,18 @@ struct Canvas::Shape
             left_end    = bounds.right();
             right_start = bounds.right();
         }
+        // Coverage falls as the distance grows: a few steps from half the
+        // fade find where it is still full and where it is gone.
+        full_at = -(feather / 2);
+        while (from_distance(full_at) < kFull)
+            --full_at;
+        while (from_distance(full_at + 1) == kFull)
+            ++full_at;
+        zero_at = feather / 2;
+        while (from_distance(zero_at) > 0)
+            ++zero_at;
+        while (from_distance(zero_at - 1) == 0)
+            --zero_at;
     }
 
     std::int32_t from_distance(std::int32_t distance) const
@@ -152,6 +178,64 @@ struct Canvas::Shape
 
     /// Coverage of the columns between left_end and right_start.
     std::int32_t row_coverage(std::int32_t py) const { return from_distance(magnitude(py - cy) - hh); }
+
+    /// The columns of one row (inclusive): those it may cover at all, and
+    /// those it covers fully (none when full_first > full_last).
+    struct Columns
+    {
+        std::int32_t first      = 0;
+        std::int32_t last       = -1;
+        std::int32_t full_first = 0;
+        std::int32_t full_last  = -1;
+    };
+
+    /// On the row dy from the centre, on a side whose corner has radius r:
+    /// how far from the centre (|dx|, 1/16 px) pixels are fully covered, and
+    /// beyond how far nothing is covered; -1: no such pixel on that side.
+    void side(std::int32_t r, std::int32_t dy, std::int32_t& full, std::int32_t& reach) const
+    {
+        // As coverage(): beside the corner (qx <= 0) by the straight distance,
+        // in it by the round one, whose shortcuts (fully inside, fully
+        // outside) are what is trusted here; the rest is measured per pixel.
+        const std::int32_t half = feather / 2;
+        const std::int32_t qy   = magnitude(dy) - (hh - r);
+        if (qy > 0)
+        {
+            const std::int32_t in  = r - half;
+            const std::int32_t out = r + half;
+            full                   = -1;
+            if (qy - r <= full_at)
+                full = (hw - r)
+                       + (in > 0 && qy <= in ?
+                              static_cast<std::int32_t>(square_root(static_cast<std::uint32_t>(in * in - qy * qy))) :
+                              0);
+            if (qy < out)
+                reach = (hw - r) + static_cast<std::int32_t>(root_up(static_cast<std::uint32_t>(out * out - qy * qy)));
+            else
+                reach = qy - r < zero_at ? hw - r : -1;
+            return;
+        }
+        full  = qy - r <= full_at && hw + full_at >= 0 ? hw + full_at : -1;
+        reach = hw + zero_at;
+    }
+
+    Columns columns(std::int32_t py) const
+    {
+        const std::int32_t dy          = py - cy;
+        std::int32_t       full_left   = -1;
+        std::int32_t       reach_left  = -1;
+        std::int32_t       full_right  = -1;
+        std::int32_t       reach_right = -1;
+        side(dy < 0 ? radius[0] : radius[3], dy, full_left, reach_left);
+        side(dy < 0 ? radius[1] : radius[2], dy, full_right, reach_right);
+        const std::int32_t centre = ceil_div(cx - kHalf, kSub);  // the first column right of the centre
+        Columns            row;
+        row.first      = reach_left >= 0 ? floor_div(cx - reach_left - kHalf, kSub) : centre;
+        row.last       = reach_right >= 0 ? ceil_div(cx + reach_right - kHalf, kSub) : centre - 1;
+        row.full_first = full_left >= 0 ? ceil_div(cx - full_left - kHalf, kSub) : centre;
+        row.full_last  = full_right >= 0 ? floor_div(cx + full_right - kHalf, kSub) : centre - 1;
+        return row;
+    }
 };
 
 Canvas::Canvas(std::uint16_t* pixels, std::int32_t stride, Rect window)
@@ -219,8 +303,9 @@ void Canvas::rasterize_(const Shape& outer, const Shape* inner, Color color, Alp
         middle_left  = maximum(middle_left, inner->left_end);
         middle_right = minimum(middle_right, inner->right_start);
     }
-    middle_left  = clamp(middle_left, part.left(), part.right());
-    middle_right = clamp(middle_right, middle_left, part.right());
+    middle_left              = clamp(middle_left, part.left(), part.right());
+    middle_right             = clamp(middle_right, middle_left, part.right());
+    const std::uint32_t full = to_alpha32(alpha);  // a fully covered pixel
     for (std::int32_t y = part.top(); y < part.bottom(); ++y)
     {
         const std::int32_t py = y * kSub + kHalf;
@@ -233,25 +318,54 @@ void Canvas::rasterize_(const Shape& outer, const Shape* inner, Color color, Alp
             if (alpha32 != 0)
                 span_(middle_left, y, middle_right - middle_left, color, alpha32);
         }
-        std::uint16_t* row = pixel_(part.left(), y);
-        for (std::int32_t x = part.left(); x < part.right(); ++x)
+        // Either side of the middle: what the shape covers fully is filled at
+        // once, what it does not cover skipped (the hole of an outline too),
+        // and only the pixels on its edge are measured one by one.
+        const Shape::Columns around = outer.columns(py);
+        Shape::Columns       hole;
+        if (inner != nullptr)
+            hole = inner->columns(py);
+        const bool         middle = middle_right > middle_left;
+        const std::int32_t stop   = minimum(part.right(), around.last + 1);
+        std::uint16_t*     row    = pixel_(part.left(), y);
+        for (std::int32_t x = maximum(part.left(), around.first); x < stop;)
         {
-            if (x == middle_left && middle_right > middle_left)
+            if (middle && x >= middle_left && x < middle_right)
+            {
                 x = middle_right;
-            if (x >= part.right())
-                break;
+                continue;
+            }
+            const std::int32_t end = middle && x < middle_left ? minimum(stop, middle_left) : stop;
+            if (inner != nullptr && x >= hole.full_first && x <= hole.full_last)
+            {
+                x = minimum(end, hole.full_last + 1);
+                continue;
+            }
+            if (x >= around.full_first && x <= around.full_last
+                && (inner == nullptr || x < hole.first || x > hole.last))
+            {
+                std::int32_t run = minimum(end, around.full_last + 1);
+                if (inner != nullptr && x < hole.first)
+                    run = minimum(run, hole.first);
+                if (full != 0)
+                    span_(x, y, run - x, color, full);
+                x = run;
+                continue;
+            }
             const std::int32_t px      = x * kSub + kHalf;
             std::int32_t       covered = outer.coverage(px, py);
             if (inner != nullptr && covered != 0)
                 covered = maximum(covered - inner->coverage(px, py), 0);
-            if (covered == 0)
-                continue;
-            const std::uint32_t alpha32 = to_alpha32(static_cast<Alpha>((covered * alpha) >> 8));
-            std::uint16_t&      pixel   = row[x - part.left()];
-            if (alpha32 >= 32U)
-                pixel = color;
-            else if (alpha32 != 0)
-                pixel = blend32(pixel, color, alpha32);
+            if (covered != 0)
+            {
+                const std::uint32_t alpha32 = to_alpha32(static_cast<Alpha>((covered * alpha) >> 8));
+                std::uint16_t&      pixel   = row[x - part.left()];
+                if (alpha32 >= 32U)
+                    pixel = color;
+                else if (alpha32 != 0)
+                    pixel = blend32(pixel, color, alpha32);
+            }
+            ++x;
         }
     }
 }
@@ -324,23 +438,29 @@ void Canvas::gradient(Rect area, Color top_color, Alpha top_alpha, Color bottom_
         if (opacity >= 255)
         {
             // Opaque: the colour itself is dithered, so that 5 and 6 bits per
-            // channel do not show as bands.
-            const std::int32_t to    = t;
-            const std::int32_t red   = red8(top_color) + (red8(bottom_color) - red8(top_color)) * to / 255;
-            const std::int32_t green = green8(top_color) + (green8(bottom_color) - green8(top_color)) * to / 255;
-            const std::int32_t blue  = blue8(top_color) + (blue8(bottom_color) - blue8(top_color)) * to / 255;
-            for (std::int32_t x = part.left(); x < part.right(); ++x, ++pixel)
+            // channel do not show as bands. The dither repeats every 4
+            // columns: the row's 4 colours are computed once.
+            const std::int32_t   red   = red8(top_color) + (red8(bottom_color) - red8(top_color)) * t / 255;
+            const std::int32_t   green = green8(top_color) + (green8(bottom_color) - green8(top_color)) * t / 255;
+            const std::int32_t   blue  = blue8(top_color) + (blue8(bottom_color) - blue8(top_color)) * t / 255;
+            std::array<Color, 4> pattern{};
+            for (std::size_t column = 0; column < pattern.size(); ++column)
             {
-                const std::int32_t step = dither[x & 3];
-                *pixel                  = static_cast<Color>((minimum((red + step) >> 3, 31) << 11)
-                                            | (minimum((green + (step >> 1)) >> 2, 63) << 5)
-                                            | minimum((blue + step) >> 3, 31));
+                const std::int32_t step = dither[column];
+                pattern[column]         = static_cast<Color>((minimum((red + step) >> 3, 31) << 11)
+                                                     | (minimum((green + (step >> 1)) >> 2, 63) << 5)
+                                                     | minimum((blue + step) >> 3, 31));
             }
+            for (std::int32_t x = part.left(); x < part.right(); ++x, ++pixel)
+                *pixel = pattern[static_cast<std::size_t>(x & 3)];
             continue;
         }
+        std::array<std::uint32_t, 4> alphas{};
+        for (std::size_t column = 0; column < alphas.size(); ++column)
+            alphas[column] = static_cast<std::uint32_t>(opacity + dither[column]) >> 3U;
         for (std::int32_t x = part.left(); x < part.right(); ++x, ++pixel)
         {
-            const auto alpha32 = static_cast<std::uint32_t>(opacity + dither[x & 3]) >> 3U;
+            const std::uint32_t alpha32 = alphas[static_cast<std::size_t>(x & 3)];
             if (alpha32 != 0)
                 *pixel = blend32(*pixel, color, alpha32);
         }

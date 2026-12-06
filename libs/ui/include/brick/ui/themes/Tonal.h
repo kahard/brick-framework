@@ -1,0 +1,125 @@
+#pragma once
+
+#include "brick/ui/Theme.h"
+#include "brick/ui/themes/Parts.h"
+
+namespace brick::ui::themes
+{
+
+/// The default look: opaque tonal surfaces in a few shades of blue-grey,
+/// pills, a light blue accent. Nothing is translucent, so a moved widget
+/// costs only its own pixels and the look is the same on any panel. Set in
+/// Plus Jakarta Sans in the mock-ups.
+constexpr Theme tonal(const ThemeFonts& fonts)
+{
+    using parts::accented;
+    using parts::filled;
+    using parts::outlined;
+    using parts::rounded;
+
+    Theme theme{};
+    theme.fonts = fonts;
+
+    Palette& colors      = theme.palette;
+    colors.page          = hex(0x12161E);
+    colors.surface       = hex(0x1B202B);
+    colors.raised        = hex(0x2A3142);
+    colors.selected      = hex(0x34405A);
+    colors.text          = hex(0xE6E9F0);
+    colors.muted         = hex(0xB3BBCB);
+    colors.accent        = hex(0xA8C7FA);
+    colors.on_accent     = hex(0x0A2A57);
+    colors.line          = hex(0x2C3343);
+    colors.track         = hex(0x2C3343);
+    colors.live          = hex(0xFFB4AB);
+    const Color outline  = hex(0x8A93A6);
+    const Color icon_box = hex(0x232937);
+
+    theme.page  = filled(colors.page);
+    theme.bar   = filled(colors.surface);
+    theme.sheet = rounded(filled(colors.surface), 28, kTopCorners);
+    theme.card  = filled(colors.surface, 24);
+    theme.popup = outlined(filled(colors.surface, 18), colors.line);
+    theme.badge = filled(colors.raised, 8);
+
+    ButtonStyle& icon     = theme.icon_button;
+    icon.pressed          = filled(colors.raised, kPill);
+    icon.selected         = filled(colors.selected, kPill);
+    icon.content          = colors.text;
+    icon.content_pressed  = colors.text;
+    icon.content_selected = colors.accent;
+    icon.press_inset      = 2;
+
+    ButtonStyle& primary     = theme.primary_button;
+    primary.width            = 64;
+    primary.height           = 48;
+    primary.normal           = filled(colors.accent, 16);
+    primary.pressed          = filled(mix(colors.accent, colors.on_accent, 40), 16);
+    primary.selected         = primary.normal;
+    primary.content          = colors.on_accent;
+    primary.content_pressed  = colors.on_accent;
+    primary.content_selected = colors.on_accent;
+    primary.press_inset      = 2;
+
+    ButtonStyle& tonal_button     = theme.tonal_button;
+    tonal_button.width            = 120;
+    tonal_button.height           = 40;
+    tonal_button.normal           = filled(colors.raised, kPill);
+    tonal_button.pressed          = filled(colors.selected, kPill);
+    tonal_button.selected         = filled(colors.accent, kPill);
+    tonal_button.content          = colors.text;
+    tonal_button.content_pressed  = colors.text;
+    tonal_button.content_selected = colors.on_accent;
+
+    // A tile: raised when pressed, outlined in its accent when selected.
+    TileStyle& tile       = theme.tile;
+    tile.normal           = filled(colors.surface, 16);
+    tile.pressed          = filled(colors.raised, 16);
+    tile.selected         = accented(outlined(filled(colors.surface, 16), 0, kOpaque, 2), kAccentStroke);
+    tile.content          = Ink::text;
+    tile.content_pressed  = Ink::text;
+    tile.content_selected = Ink::accent;
+
+    SliderStyle& slider = theme.slider;
+    slider.track        = 12;
+    slider.track_radius = 6;
+    slider.track_color  = colors.track;
+    slider.fill         = Ink::accent;
+    slider.knob         = KnobShape::bar;
+    slider.knob_width   = 4;
+    slider.knob_height  = 28;
+    slider.knob_radius  = 2;
+    slider.knob_color   = Ink::accent;
+    slider.pressed_grow = 2;
+
+    SwitchStyle& toggle   = theme.toggle;
+    toggle.width          = 52;
+    toggle.height         = 32;
+    toggle.off            = outlined(filled(colors.track, kPill), outline, kOpaque, 2);
+    toggle.on             = filled(colors.accent, kPill);
+    toggle.knob_off       = 16;
+    toggle.knob_on        = 22;
+    toggle.knob_off_color = outline;
+    toggle.knob_on_color  = colors.on_accent;
+
+    SegmentedStyle& choices = theme.segmented;
+    choices.frame           = filled(colors.page, 20);  // darker than the card it sits on
+    choices.indicator       = filled(colors.selected, 16);
+    choices.text            = colors.muted;
+    choices.text_selected   = colors.accent;
+
+    ListStyle& list     = theme.list;
+    list.row_pressed    = filled(colors.raised, 22);
+    list.row_selected   = filled(colors.selected, 22);
+    list.icon_surface   = filled(icon_box, kPill);
+    list.icon           = colors.accent;
+    list.title          = colors.text;
+    list.title_selected = colors.text;
+    list.detail         = colors.muted;
+    list.mark           = colors.accent;
+
+    theme.shades = false;
+    return theme;
+}
+
+}  // namespace brick::ui::themes

@@ -135,7 +135,7 @@ event task, so the state they change is atomic.
 On the ESP32-P4 (JC1060, JC8012) the radio is an ESP32-C6 on SDIO. The same
 classes work through the `esp_wifi_remote` and `esp_hosted` components, which
 the application adds in `src/idf_component.yml`, with the SDIO settings in
-`sdkconfig.defaults` (see the network test applications). `EspWifi::begin()`
+`sdkconfig.defaults` (see the board_check applications of both boards). `EspWifi::begin()`
 starts `esp_hosted` (`esp_hosted_init()`): its own start-up constructor sits
 in an object file nothing refers to, which the linker leaves out of the
 static library. The ESP32-C6 on the Guition panels ships with esp_hosted

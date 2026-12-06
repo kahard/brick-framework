@@ -48,6 +48,10 @@ Status LtdcDisplay::begin()
     clock.PLL3.PLL3RGE         = config_.clock.pll3_input_range;
     clock.PLL3.PLL3VCOSEL      = RCC_PLL3VCOWIDE;
     clock.PLL3.PLL3FRACN       = 0;
+    // PLL3 Q feeds the USB core (Stm32UsbHost). Its output can only be
+    // switched on while PLL3 is off, and the HAL starts only the R output.
+    if (__HAL_RCC_GET_FLAG(RCC_FLAG_PLL3RDY) == 0U)
+        __HAL_RCC_PLL3CLKOUT_ENABLE(RCC_PLL3_DIVQ);
     if (const HAL_StatusTypeDef result = HAL_RCCEx_PeriphCLKConfig(&clock); result != HAL_OK)
         return to_status(result);
     __HAL_RCC_LTDC_CLK_ENABLE();

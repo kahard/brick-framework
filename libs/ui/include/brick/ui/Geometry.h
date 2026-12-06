@@ -14,6 +14,13 @@ struct Point
     std::int16_t y = 0;
 };
 
+/// A width and a height in pixels.
+struct Size
+{
+    std::int16_t w = 0;
+    std::int16_t h = 0;
+};
+
 /// A rectangle on the screen: x, y is its top-left pixel; right() and
 /// bottom() are just past it. 16-bit fields keep the widget nodes small;
 /// the arithmetic is done in 32 bits.

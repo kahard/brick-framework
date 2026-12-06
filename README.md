@@ -11,10 +11,10 @@ Polish version: [README.pl.md](README.pl.md).
 
 ## Status
 
-- Work towards **0.3.0**: `VERSION` is `0.3.0-rc.2`, tags `v0.3.0-rc.1` and
-  `v0.3.0-rc.2`. 0.3.0 breaks the 0.2 API (`brick::Status` results,
-  allocation-free file systems); see [CHANGELOG.md](CHANGELOG.md).
-- Last stable release: **v0.2.1** (2026-08-21).
+- Current release: **v0.3.0** (2026-12-06), checked on every board. It
+  breaks the 0.2 API (`brick::Status` results, allocation-free file
+  systems); see [CHANGELOG.md](CHANGELOG.md).
+- Previous release: v0.2.1 (2026-08-21).
 - Hardware applications and smoke tests for every board are in
   [`brick-test-apps`](https://github.com/kahard/brick-test-apps).
 

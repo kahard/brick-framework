@@ -26,7 +26,7 @@ Polish version: [README.pl.md](README.pl.md).
 | Display | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, pixel buffers | `Screen` (fill, text, canvases), RGB565 colour profiles, frame-buffer copies, assets (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), LVGL 9 adapters (PARTIAL, DIRECT, FULL, tear-free RAM + flip) |
 | Input | `ITouchscreen`, `IButton` | `TouchMapper` (calibration, rotation), `DragSlider` |
 | Audio | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | streaming PCM (`ToneSource`, `WavSource`, `PcmPlayer`), WAV decoding, `BeepSequence` |
-| Storage | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, allocation-free file handles |
+| Storage | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, allocation-free file handles, `NorFlashCatalog` (vendor, model and size from a JEDEC ID) |
 | Network | `INetworkInterface`, `IWifiStation`, `IWifiAccessPoint`, `IDnsResolver`, `ITcpSocket`, `ITcpListener`, `IUdpSocket` | `WifiManager` (best known network, retries, fallback hotspot), `NetworkSelector` (Ethernet before Wi-Fi), `HttpProbe`, `HttpServer` (also large request bodies), Wi-Fi setup page (`WifiSetupPortal`, `CaptiveDns`, `WifiCredentialStore`) |
 | Wi-Fi co-processor | the network interfaces above, `ISerialPort` | `SerialPacketLink` (SLIP, CRC-16, selective repeat), `RemoteNetworkHost` / `RemoteNetworkDevice`: an MCU without a radio uses an ESP32 on a UART as its network |
 | System | `IFirmwareUpdate`, `IMemoryProvider`, `ILogger`, `IClock`, `ITimeProvider` | firmware update of a co-processor over the link, `MemoryBlock`, `SerialLogger`, `NullLogger`, `PeriodicTimer`, `Timer` |

@@ -22,17 +22,19 @@ namespace
 
 }  // namespace
 
-void TouchRouter::down(Widget& root, Point point, IEventListener* listener)
+void TouchRouter::down(Widget& root, Point point, std::uint32_t now_ms, IEventListener* listener)
 {
     if (phase_ != Phase::idle)
     {
         move_(point, listener);
         return;
     }
-    phase_  = Phase::pressing;
-    start_  = point;
-    last_   = point;
-    target_ = find_(root, point);
+    phase_      = Phase::pressing;
+    start_      = point;
+    last_       = point;
+    pressed_at_ = now_ms;
+    held_       = false;
+    target_     = find_(root, point);
     if (target_ == nullptr)
         return;
     target_->set_pressed_(true);
@@ -69,6 +71,14 @@ void TouchRouter::move_(Point point, IEventListener* listener)
         target_->set_pressed_(target_->screen_frame().contains(point.x, point.y));
     else
         emit_(*target_, target_->drag(local_(*target_, point)), listener);
+}
+
+void TouchRouter::tick(std::uint32_t now_ms, IEventListener* listener)
+{
+    if (phase_ != Phase::pressing || held_ || target_ == nullptr || now_ms - pressed_at_ < kHoldMs)
+        return;
+    held_ = true;
+    emit_(*target_, target_->hold(), listener);
 }
 
 void TouchRouter::up(IEventListener* listener)

@@ -12,17 +12,19 @@ using brick::interfaces::display::PixelFormat;
 
 FrameBufferOutput::FrameBufferOutput(brick::interfaces::display::IFrameBufferDisplay& frames,
                                      brick::interfaces::display::IDisplayDevice& display, std::uint16_t* band,
-                                     std::size_t band_pixels, bool dma_capable)
-    : frames_(frames), display_(display), band_(band), band_pixels_(band_pixels), dma_capable_(dma_capable)
+                                     std::size_t band_pixels, bool dma_capable, std::uint16_t* second_band)
+    : frames_(frames), display_(display), bands_{ band, band != nullptr ? second_band : nullptr },
+      band_pixels_(band_pixels), dma_capable_(dma_capable)
 {
 }
 
 Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
 {
+    ui.layout();
     const std::size_t count = frames_.frame_buffer_count() < kMaxBuffers ? frames_.frame_buffer_count() : kMaxBuffers;
     if (count == 0)
         return Status::not_ready;
-    if (band_ != nullptr && band_pixels_ < static_cast<std::size_t>(ui.frame().w))
+    if (bands_[0] != nullptr && band_pixels_ < static_cast<std::size_t>(ui.frame().w))
         return Status::invalid_argument;
     // The buffer on the screen holds all there is; another one catches up
     // with the next change.
@@ -43,10 +45,13 @@ Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
         return waited;
     if (const Status status = frames_.get_frame_buffer(back, frame_); !is_ok(status))
         return status;
+    const std::size_t alignment = bands_[0] != nullptr ? display_.capabilities().dma_alignment_bytes : 0;
+    align_pixels_ =
+        alignment > sizeof(std::uint16_t) ? static_cast<std::int32_t>(alignment / sizeof(std::uint16_t)) : 1;
     for (const Rect& area : parts)
         if (const Status status = draw_(ui, back, area, timeout_ms); !is_ok(status))
             return status;
-    if (band_ != nullptr)
+    if (bands_[0] != nullptr)
         if (const Status status = display_.wait_for_transfer_complete(timeout_ms); !is_ok(status))
             return status;
     for (std::size_t index = 0; index < count; ++index)
@@ -79,11 +84,21 @@ Status FrameBufferOutput::wait_for_buffer(std::uint32_t timeout_ms)
 
 Status FrameBufferOutput::draw_(Ui& ui, std::uint8_t index, Rect area, std::uint32_t timeout_ms)
 {
-    if (band_ != nullptr)
-        return copy_band_(ui, index, area, timeout_ms);
+    if (bands_[0] != nullptr)
+        return copy_band_(ui, index, widened_(area, ui.frame()), timeout_ms);
     Canvas canvas(frame_, area);
     ui.paint(canvas);
     return Status::ok;
+}
+
+Rect FrameBufferOutput::widened_(Rect area, Rect screen) const
+{
+    if (align_pixels_ <= 1)
+        return area;
+    const std::int32_t left  = area.left() - area.left() % align_pixels_;
+    const std::int32_t whole = (area.right() + align_pixels_ - 1) / align_pixels_ * align_pixels_;
+    const std::int32_t right = whole < screen.right() ? whole : screen.right();
+    return Rect::from_edges(left, area.top(), right, area.bottom());
 }
 
 Status FrameBufferOutput::copy_band_(Ui& ui, std::uint8_t index, Rect area, std::uint32_t timeout_ms)
@@ -93,12 +108,16 @@ Status FrameBufferOutput::copy_band_(Ui& ui, std::uint8_t index, Rect area, std:
     {
         const Rect band =
             Rect::from_edges(area.left(), top, area.right(), top + rows < area.bottom() ? top + rows : area.bottom());
-        // The copy of the band before may still be reading it.
-        if (const Status status = display_.wait_for_transfer_complete(timeout_ms); !is_ok(status))
-            return status;
-        Canvas canvas(band_, band.w, band);
+        // One band: its copy before may still be reading it. Two: the
+        // display ends a copy before it starts the next, so this band's
+        // copy ended when the other band's started.
+        std::uint16_t* const memory = bands_[next_band_];
+        if (bands_[1] == nullptr)
+            if (const Status status = display_.wait_for_transfer_complete(timeout_ms); !is_ok(status))
+                return status;
+        Canvas canvas(memory, band.w, band);
         ui.paint(canvas);
-        const PixelBuffer pixels{ reinterpret_cast<const std::uint8_t*>(band_),
+        const PixelBuffer pixels{ reinterpret_cast<const std::uint8_t*>(memory),
                                   static_cast<std::uint32_t>(band.w),
                                   static_cast<std::uint32_t>(band.h),
                                   static_cast<std::size_t>(band.w) * sizeof(std::uint16_t),
@@ -109,6 +128,7 @@ Status FrameBufferOutput::copy_band_(Ui& ui, std::uint8_t index, Rect area, std:
             status = brick::core::display::copy_into_frame(frame_, band.display(), pixels);
         if (!is_ok(status))
             return status;
+        next_band_ = bands_[1] != nullptr ? static_cast<std::uint8_t>(next_band_ ^ 1U) : 0;
     }
     return Status::ok;
 }

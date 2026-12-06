@@ -38,6 +38,8 @@ protected:
     void  draw(const DrawContext& context) override;
     Rect  reach(const Theme& theme, Rect area) const override;
     Event release(Point point, bool inside) override;
+    /// The theme's size for it, wider when its text needs it.
+    Size natural_size(const Theme& theme) const override;
 
 private:
     static constexpr std::int32_t kGap     = 8;  ///< between the icon and the text

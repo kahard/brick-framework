@@ -151,8 +151,9 @@ klatka, minus obszary, które ta klatka i tak narysuje (`lv_area_diff`, jak
 synchronizacja LVGL w trybie DIRECT). Dokopiowanie całych obszarów zamiast
 różnicy dawało widoczne przycięcia w scenie prostokątów. Ponad 32 obszary
 (`LV_INV_BUF_SIZE`) LVGL zamienia na odświeżenie całego ekranu. Kopie są
-w tle: MIPI DSI kolejkuje je w PPA (do 8 zleceń), ST7701S i symulator PC
-kopiują przez CPU.
+w tle: MIPI DSI kolejkuje je w PPA (do 8 zleceń), ST7701S kopiuje kanałem
+GDMA (przy dwóch lub trzech buforach, buforach bounce i wierszach
+wyrównanych do linii cache, inaczej przez CPU), symulator PC przez CPU.
 
 LVGL rozróżnia partial, direct i full render mode, a dwa bufory partial mają
 sense wtedy, gdy transfer jest wykonywany w tle. To jest dokładnie powód, dla
@@ -248,7 +249,7 @@ może w tym czasie przygotować następny bufor.
 |---|---|---|
 | ILI9341 (CYD) | dwa bufory DMA 4 KB na przemian; `draw_buffer()` wraca, gdy ostatnie transfery jeszcze trwają | zamiana bajtów (słowami 32-bit) przy kopiowaniu do bufora DMA; `fill_rect()` bez kopiowania |
 | MIPI DSI (P4) | pełna klatka: PPA kopiuje do ukrytego bufora i flip; obszar: 2D-DMA; obrót: PPA obraca tylko obszar; `fill_rect()`: wypełnienie PPA | nic przy rysowaniu wprost w bufor skanowania (`IFrameBufferDisplay`) |
-| ST7701S (S3) | skanowanie z PSRAM; z buforami bounce (`bounce_buffer_lines`, 0 = bez, tak ma profil dwubuforowy) wypełnia je CPU w przerwaniu | kopiowanie obszaru do framebufferu (esp_lcd) |
+| ST7701S (S3) | skanowanie z PSRAM; z buforami bounce (`bounce_buffer_lines`, 0 = bez; profil dwubuforowy ma 10) wypełnia je CPU w przerwaniu; `copy_to_frame_buffer()` przy dwóch lub trzech buforach i buforach bounce: kanał GDMA pamięć–pamięć w tle (wiersze wyrównane do 64 B) | `draw_buffer()` (esp_lcd) i kopie, które nie spełniają warunków GDMA |
 | ST7789 (ESP8266) | brak DMA SPI; `submit_buffer()`: przerwanie HSPI ładuje kolejne 64 bajty, `draw_buffer()`: jedna połowa bufora HSPI wysyłana, druga ładowana | ładowanie bufora HSPI (zamiana bajtów słowami 32-bit); `fill_rect()` przez `fillRect` TFT_eSPI |
 | SSD1963 (STM32F1) | brak (GPIO) | seria bajtów: trzy zapisy portu na bajt |
 
@@ -293,8 +294,9 @@ czas i obraz przesuwa się w bok, aż do restartu transmisji.
 Aplikacje testowe S3 mają 240 MHz, QIO i cache 64 KB z linią 64 B
 (`sdkconfig.defaults`, `board_build.flash_mode = qio`). Bufory bounce
 (`bounce_buffer_lines`) kosztują ok. 6–7% CPU (przerwanie kopiuje cały
-ekran z PSRAM) i włącza je tylko aplikacja, która strumieniuje assety
-z flasha bez przerwy. `CONFIG_LCD_RGB_RESTART_IN_VSYNC` pozostaje wyłączone,
+ekran z PSRAM); ma je aplikacja, która strumieniuje assety z flasha bez
+przerwy, i profil z dwoma buforami, bo kopie GDMA do buforów ramki też
+obciążają PSRAM pełną prędkością (bez buforów bounce obraz się przesuwał). `CONFIG_LCD_RGB_RESTART_IN_VSYNC` pozostaje wyłączone,
 bo restart DMA w każdym VBlank zaburzał page flipy.
 
 #### ESP8266 (ESP-12F, ST7789 240x240 przez SPI 40 MHz; pomiary 2026-11)

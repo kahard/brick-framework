@@ -36,6 +36,14 @@ constexpr Surface rounded(Surface surface, std::uint8_t radius, std::uint8_t cor
     return surface;
 }
 
+/// The parts (kAccentFill, kAccentStroke, kAccentShadow) drawn in the
+/// widget's accent instead of their colour.
+constexpr Surface accented(Surface surface, std::uint8_t parts)
+{
+    surface.accent = parts;
+    return surface;
+}
+
 constexpr Surface lined(Color stroke, std::uint8_t edges, std::uint8_t width = 1)
 {
     Surface surface{};

@@ -86,7 +86,8 @@ public:
 
     int      draws = 0, overs = 0, drawn_at = 0, over_at = 0;
     Alpha    seen_opacity = 0;
-    DragAxis axis         = DragAxis::none;
+    Rect     drawn_in{};  // the canvas's clip of the last draw
+    DragAxis axis    = DragAxis::none;
     int      presses = 0, drags_seen = 0, releases = 0, cancels = 0;
     Point    last_point{};
     bool     last_inside = false;
@@ -97,6 +98,7 @@ protected:
         ++draws;
         drawn_at     = ++g_order;
         seen_opacity = context.opacity;
+        drawn_in     = context.canvas.clip();
         context.canvas.fill(context.area, color_, context.alpha(alpha_));
     }
     void draw_over(const DrawContext& context) override
@@ -431,6 +433,14 @@ void test_paint()
     below.set_frame({ 0, 0, 64, 48 });
     cover.set_frame({ 20, 0, 40, 48 });
     ui.add(below);
+    // A container that cuts its child, before the cover: a walk of a clip
+    // beside it skips the child.
+    Probe group(hex(0x00FF00)), member(hex(0x00FF00));
+    group.set_frame({ 10, 8, 4, 4 });
+    member.set_frame({ 1, 1, 2, 2 });
+    group.set_clips(true);
+    group.add(member);
+    ui.add(group);
     ui.add(cover);
     Probe above(kWhite, 100);
     above.set_frame({ 25, 5, 5, 5 });
@@ -444,7 +454,31 @@ void test_paint()
     Canvas across(&partly.at(10, 2), kWidth, Rect{ 10, 2, 20, 10 });
     ui.paint(across);
     assert(below.draws == 1);
+    // The cover spans all of that clip's height (a page part of the way in):
+    // the clip is drawn in strips, below only left of the cover.
+    assert(below.drawn_in == (Rect{ 10, 2, 10, 10 }) && cover.draws == 2 && above.draws == 2);
+    assert(across.clip() == (Rect{ 10, 2, 20, 10 }));
+    assert(partly.at(10, 2) == hex(0x00FF00) && partly.at(19, 11) == hex(0x00FF00));
+    assert(partly.at(20, 2) == hex(0x0000FF) && partly.at(29, 11) == hex(0x0000FF));
+    assert(partly.at(26, 6) == blend(hex(0x0000FF), kWhite, 100) && partly.at(30, 2) == 0x1234);
+    // Across all of the width (moved up or down): strips of rows.
+    Probe bar(hex(0xFF0000), kOpaque, true);
+    bar.set_frame({ 0, 30, 20, 18 });
+    ui.add(bar);
+    Screen stacked;
+    Canvas lower(&stacked.at(2, 20), kWidth, Rect{ 2, 20, 16, 20 });
+    ui.paint(lower);
+    assert(below.drawn_in == (Rect{ 2, 20, 16, 10 }) && bar.drawn_in == (Rect{ 2, 30, 16, 10 }));
+    assert(stacked.at(2, 20) == hex(0x00FF00) && stacked.at(17, 29) == hex(0x00FF00));
+    assert(stacked.at(2, 30) == hex(0xFF0000) && stacked.at(17, 39) == hex(0xFF0000));
+    // Too little of it covered (under a quarter): drawn at once.
+    Canvas edge(&stacked.at(2, 10), kWidth, Rect{ 2, 10, 16, 23 });
+    ui.paint(edge);
+    assert(below.drawn_in == (Rect{ 2, 10, 16, 23 }) && bar.drawn_in == (Rect{ 2, 10, 16, 23 }));
+    assert(stacked.at(2, 10) == hex(0x00FF00) && stacked.at(17, 32) == hex(0xFF0000));
+    bar.remove();
     below.remove();
+    group.remove();
     cover.remove();
     above.remove();
 
@@ -667,7 +701,9 @@ void test_switch_choices_scrim()
 }
 
 /// A display with frame buffers whose transfers and copies can run "in the
-/// background": until waited for, the next one is refused.
+/// background": until waited for, the next one is refused. Deferred, a copy
+/// lands only when it is waited for or the next copy starts (as a DMA copy
+/// reads its pixels after the call), so pixels changed before then show.
 class FakeDisplay final : public brick::interfaces::display::IDisplayDevice,
                           public brick::interfaces::display::IFrameBufferDisplay
 {
@@ -678,8 +714,14 @@ public:
     }
 
     // IDisplayDevice
-    brick::Status begin() override { return brick::Status::ok; }
-    DisplaySize   size() const override { return { kWidth, kHeight }; }
+    brick::Status                                   begin() override { return brick::Status::ok; }
+    DisplaySize                                     size() const override { return { kWidth, kHeight }; }
+    brick::interfaces::display::DisplayCapabilities capabilities() const override
+    {
+        brick::interfaces::display::DisplayCapabilities result = IDisplayDevice::capabilities();
+        result.dma_alignment_bytes                             = alignment;
+        return result;
+    }
     PixelFormat   pixel_format() const override { return PixelFormat::rgb565; }
     brick::Status set_rotation(brick::interfaces::display::Rotation) override { return brick::Status::ok; }
     brick::Status draw_buffer(DisplayRect area, const PixelBuffer& buffer) override
@@ -697,6 +739,7 @@ public:
     }
     brick::Status wait_for_transfer_complete(std::uint32_t) override
     {
+        land_();
         busy_ = false;
         ++waits;
         return brick::Status::ok;
@@ -721,6 +764,7 @@ public:
     }
     brick::Status present_frame_buffer(std::uint8_t index) override
     {
+        assert(!pending_);  // shown before its copies landed
         presents.push_back(index);
         vsyncs_at_present.push_back(vsyncs);
         return brick::Status::ok;
@@ -729,11 +773,23 @@ public:
     {
         if (!copy_engine)
             return brick::Status::not_supported;
+        copied_areas.push_back(area);
+        copied_from.push_back(pixels.data);
+        ++copies;
+        if (deferred)
+        {
+            // The copy before ends first, this one later.
+            land_();
+            pending_       = true;
+            pending_index_ = index;
+            pending_area_  = area;
+            pending_from_  = pixels;
+            return brick::Status::ok;
+        }
         if (busy_)
             return brick::Status::busy;
         put_(frames[index], area, pixels);
         busy_ = async_;
-        ++copies;
         return brick::Status::ok;
     }
 
@@ -742,10 +798,21 @@ public:
     std::vector<const std::uint8_t*>        sent;
     std::vector<std::uint8_t>               presents;
     std::vector<int>                        vsyncs_at_present;
+    std::vector<DisplayRect>                copied_areas;
+    std::vector<const std::uint8_t*>        copied_from;
     int                                     waits = 0, vsyncs = 0, copies = 0;
     bool                                    copy_engine = false;
+    bool                                    deferred    = false;
+    std::size_t                             alignment   = 1;
 
 private:
+    void land_()
+    {
+        if (pending_)
+            put_(frames[pending_index_], pending_area_, pending_from_);
+        pending_ = false;
+    }
+
     static void put_(std::vector<std::uint16_t>& target, DisplayRect area, const PixelBuffer& pixels)
     {
         for (int row = 0; row < area.height; ++row)
@@ -754,8 +821,12 @@ private:
                         static_cast<std::size_t>(area.width) * 2);
     }
 
-    bool async_;
-    bool busy_ = false;
+    bool         async_;
+    bool         busy_          = false;
+    bool         pending_       = false;
+    std::uint8_t pending_index_ = 0;
+    DisplayRect  pending_area_{};
+    PixelBuffer  pending_from_{};
 };
 
 /// A screen of a few widgets for the outputs.
@@ -878,6 +949,36 @@ void test_frame_buffer_output()
         scene.slider.set_value(5);
         assert(output.flush(scene.ui, 100) == brick::Status::ok);
         assert(display.frames[0] == reference(scene.ui).pixels);
+    }
+    // Copies that land later, as by DMA: one band is drawn again only after
+    // its copy; two take turns, each drawn while the other is copied. The
+    // parts are widened to whole units of the display's alignment.
+    for (const bool two : { false, true })
+    {
+        Scene       scene;
+        FakeDisplay display(2, true);
+        display.copy_engine = true;
+        display.deferred    = true;
+        display.alignment   = 16;  // 8 pixels
+        std::vector<std::uint16_t> first(kWidth * 7), second(kWidth * 7);
+        FrameBufferOutput output(display, display, first.data(), first.size(), true, two ? second.data() : nullptr);
+        assert(output.flush(scene.ui, 100) == brick::Status::ok);
+        assert(display.frames[1] == reference(scene.ui).pixels);
+        assert(display.copied_from.size() == 7);  // 48 rows in bands of 7
+        if (two)
+            assert(display.copied_from[0] != display.copied_from[1]
+                   && display.copied_from[0] == display.copied_from[2]);
+        else
+            assert(display.copied_from[0] == display.copied_from[1]);
+        scene.slider.set_value(77);
+        assert(output.flush(scene.ui, 100) == brick::Status::ok);
+        assert(display.frames[0] == reference(scene.ui).pixels);
+        display.copied_areas.clear();
+        scene.slider.set_value(12);
+        assert(output.flush(scene.ui, 100) == brick::Status::ok);
+        assert(display.frames[1] == reference(scene.ui).pixels && !display.copied_areas.empty());
+        for (const DisplayRect& area : display.copied_areas)
+            assert(area.x % 8 == 0 && (area.x + area.width) % 8 == 0 && area.width < kWidth);
     }
 }
 

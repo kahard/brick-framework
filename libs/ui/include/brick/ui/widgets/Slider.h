@@ -24,6 +24,9 @@ public:
     /// false: shows a value, the finger does not move it.
     void set_interactive(bool interactive) { set_touchable(interactive); }
 
+    /// Its own look instead of the theme's (constexpr data); nullptr: the theme's.
+    void set_style(const SliderStyle* style);
+
 protected:
     void     draw(const DrawContext& context) override;
     Rect     reach(const Theme& theme, Rect area) const override;
@@ -35,8 +38,14 @@ protected:
 
 private:
     /// The value at x pixels from the left edge.
-    std::uint16_t value_at_(std::int32_t x) const;
-    Event         move_to_(std::uint16_t value);
+    std::uint16_t      value_at_(std::int32_t x) const;
+    Event              move_to_(std::uint16_t value);
+    const SliderStyle& style_(const Theme& theme) const
+    {
+        return style_override_ != nullptr ? *style_override_ : theme.slider;
+    }
+
+    const SliderStyle* style_override_ = nullptr;
 
     std::uint16_t value_          = 0;
     std::uint16_t maximum_        = 100;

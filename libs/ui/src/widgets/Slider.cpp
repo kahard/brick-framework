@@ -34,9 +34,18 @@ void Slider::set_maximum(std::uint16_t maximum)
     invalidate();
 }
 
+void Slider::set_style(const SliderStyle* style)
+{
+    if (style == style_override_)
+        return;
+    invalidate();
+    style_override_ = style;
+    invalidate();
+}
+
 void Slider::draw(const DrawContext& context)
 {
-    const SliderStyle& style  = context.theme.slider;
+    const SliderStyle& style  = style_(context.theme);
     const Rect&        area   = context.area;
     const std::int32_t middle = area.top() + area.h / 2;
     const std::int32_t knob_x = area.left() + (static_cast<std::int32_t>(value_) * area.w + maximum_ / 2) / maximum_;
@@ -45,7 +54,7 @@ void Slider::draw(const DrawContext& context)
     Canvas&            canvas = context.canvas;
     canvas.fill_round(track, style.track_radius, style.track_color, context.alpha(style.track_alpha));
     canvas.fill_round(Rect::from_edges(track.left(), track.top(), knob_x, track.bottom()), style.track_radius,
-                      style.fill, context.opacity);
+                      context.paint(style.fill), context.opacity);
 
     const std::int32_t grow   = pressed() ? style.pressed_grow : 0;
     const std::int32_t width  = style.knob_width + grow;
@@ -55,12 +64,12 @@ void Slider::draw(const DrawContext& context)
     const std::int32_t radius = style.knob_radius == kPill ? width / 2 : style.knob_radius;
     if (style.knob_shadow != 0U)
         canvas.shadow(knob.translated(0, 1), radius, kShadowBlur, kShadow, context.alpha(style.knob_shadow));
-    canvas.fill_round(knob, radius, style.knob_color, context.opacity);
+    canvas.fill_round(knob, radius, context.paint(style.knob_color), context.opacity);
 }
 
 Rect Slider::reach(const Theme& theme, Rect area) const
 {
-    const SliderStyle& style = theme.slider;
+    const SliderStyle& style = style_(theme);
     const std::int32_t width = style.knob_width + style.pressed_grow;
     const std::int32_t side  = width / 2 + kShadowBlur;
     const std::int32_t above = (style.knob == KnobShape::disc ? width : style.knob_height) / 2 + kShadowBlur;

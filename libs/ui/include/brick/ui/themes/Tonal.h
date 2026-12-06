@@ -12,6 +12,7 @@ namespace brick::ui::themes
 /// Plus Jakarta Sans in the mock-ups.
 constexpr Theme tonal(const ThemeFonts& fonts)
 {
+    using parts::accented;
     using parts::filled;
     using parts::outlined;
     using parts::rounded;
@@ -70,16 +71,25 @@ constexpr Theme tonal(const ThemeFonts& fonts)
     tonal_button.content_pressed  = colors.text;
     tonal_button.content_selected = colors.on_accent;
 
+    // A tile: raised when pressed, outlined in its accent when selected.
+    TileStyle& tile       = theme.tile;
+    tile.normal           = filled(colors.surface, 16);
+    tile.pressed          = filled(colors.raised, 16);
+    tile.selected         = accented(outlined(filled(colors.surface, 16), 0, kOpaque, 2), kAccentStroke);
+    tile.content          = Ink::text;
+    tile.content_pressed  = Ink::text;
+    tile.content_selected = Ink::accent;
+
     SliderStyle& slider = theme.slider;
     slider.track        = 12;
     slider.track_radius = 6;
     slider.track_color  = colors.track;
-    slider.fill         = colors.accent;
+    slider.fill         = Ink::accent;
     slider.knob         = KnobShape::bar;
     slider.knob_width   = 4;
     slider.knob_height  = 28;
     slider.knob_radius  = 2;
-    slider.knob_color   = colors.accent;
+    slider.knob_color   = Ink::accent;
     slider.pressed_grow = 2;
 
     SwitchStyle& toggle   = theme.toggle;

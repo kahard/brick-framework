@@ -117,7 +117,8 @@ board needs `touch = true` for audio (checked at compile time).
 ## Tested
 
 `audio_smoke` in brick-test-apps (scale, 440 Hz tone, WAV chime, volume
-steps) on all four boards: the P4 panels play clean over the whole volume
+steps; since 2026-12-01 the `audio` step of each board's `board_check`) on all
+four boards: the P4 panels play clean over the whole volume
 range, the S3 panel too; the CYD plays clean with rare faint clicks from its
 8-bit DAC and amplifier. The output takes the frames at the sample rate
 (22050 Hz: 21950..22070 Hz measured over a sound).

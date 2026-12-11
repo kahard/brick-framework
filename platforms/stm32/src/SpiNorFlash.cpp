@@ -9,10 +9,24 @@ namespace brick::platform::stm32::f1
 
 namespace
 {
+    constexpr std::uint8_t kReadIdCommand      = 0x9F;
+    constexpr std::uint8_t kReadDataCommand    = 0x03;
+    constexpr std::uint8_t kWriteEnableCommand = 0x06;
+    constexpr std::uint8_t kReadStatusCommand  = 0x05;
+    constexpr std::uint8_t kPageProgramCommand = 0x02;
+    constexpr std::uint8_t kSectorEraseCommand = 0x20;
+    constexpr std::uint8_t kBusy               = 0x01;  ///< the status register's WIP bit
+    constexpr std::size_t  kPageBytes          = 256;
+    // Winbond W25Q64's longest times (datasheet): page program 3 ms, sector
+    // erase 400 ms; with room.
+    constexpr std::uint32_t kProgramMs = 10;
+    constexpr std::uint32_t kEraseMs   = 500;
 
-    constexpr std::uint8_t kReadIdCommand   = 0x9F;
-    constexpr std::uint8_t kReadDataCommand = 0x03;
-
+    std::array<std::uint8_t, 4> with_address(std::uint8_t command, std::uint32_t address)
+    {
+        return { command, static_cast<std::uint8_t>(address >> 16), static_cast<std::uint8_t>(address >> 8),
+                 static_cast<std::uint8_t>(address) };
+    }
 }  // namespace
 
 Status SpiNorFlash::begin()
@@ -36,10 +50,74 @@ Status SpiNorFlash::read_id(brick::interfaces::storage::JedecId& id)
 
 Status SpiNorFlash::read(std::uint32_t address, void* data, std::size_t size)
 {
-    const std::array<std::uint8_t, 4> command = { kReadDataCommand, static_cast<std::uint8_t>(address >> 16),
-                                                  static_cast<std::uint8_t>(address >> 8),
-                                                  static_cast<std::uint8_t>(address) };
+    const std::array<std::uint8_t, 4> command = with_address(kReadDataCommand, address);
     return transfer_(command.data(), command.size(), data, size);
+}
+
+Status SpiNorFlash::erase_sector(std::uint32_t address)
+{
+    if (const Status status = transfer_(&kWriteEnableCommand, 1, nullptr, 0); !is_ok(status))
+        return status;
+    const std::array<std::uint8_t, 4> command = with_address(kSectorEraseCommand, address);
+    if (const Status status = transfer_(command.data(), command.size(), nullptr, 0); !is_ok(status))
+        return status;
+    return wait_(kEraseMs);
+}
+
+Status SpiNorFlash::program(std::uint32_t address, const void* data, std::size_t size)
+{
+    if (data == nullptr && size != 0)
+        return Status::invalid_argument;
+    const auto* bytes = static_cast<const std::uint8_t*>(data);
+    while (size > 0)
+    {
+        // One page at a time: a program wraps at the end of its page.
+        const std::size_t room  = kPageBytes - (address % kPageBytes);
+        const std::size_t chunk = size < room ? size : room;
+        if (const Status status = transfer_(&kWriteEnableCommand, 1, nullptr, 0); !is_ok(status))
+            return status;
+        const std::array<std::uint8_t, 4> command = with_address(kPageProgramCommand, address);
+        if (const Status status = send_(command.data(), command.size(), bytes, chunk); !is_ok(status))
+            return status;
+        if (const Status status = wait_(kProgramMs); !is_ok(status))
+            return status;
+        address += static_cast<std::uint32_t>(chunk);
+        bytes += chunk;
+        size -= chunk;
+    }
+    return Status::ok;
+}
+
+Status SpiNorFlash::wait_(std::uint32_t limit_ms)
+{
+    const std::uint32_t start = HAL_GetTick();
+    for (;;)
+    {
+        std::uint8_t status_register = 0;
+        if (const Status status = transfer_(&kReadStatusCommand, 1, &status_register, 1); !is_ok(status))
+            return status;
+        if ((status_register & kBusy) == 0U)
+            return Status::ok;
+        if (HAL_GetTick() - start > limit_ms)
+            return Status::timeout;
+    }
+}
+
+Status SpiNorFlash::send_(const std::uint8_t* command, std::size_t command_size, const std::uint8_t* data,
+                          std::size_t size)
+{
+    if (!started_)
+        return Status::not_ready;
+    if (command == nullptr || (data == nullptr && size != 0))
+        return Status::invalid_argument;
+    write(config_.chip_select, false);
+    // HAL_SPI_Transmit takes non-const buffers but does not modify them.
+    HAL_StatusTypeDef result =
+        HAL_SPI_Transmit(config_.spi, const_cast<std::uint8_t*>(command), command_size, config_.timeout_ms);
+    if (result == HAL_OK && size != 0)
+        result = HAL_SPI_Transmit(config_.spi, const_cast<std::uint8_t*>(data), size, config_.timeout_ms);
+    write(config_.chip_select, true);
+    return to_status(result);
 }
 
 Status SpiNorFlash::transfer_(const std::uint8_t* command, std::size_t command_size, void* data, std::size_t size)

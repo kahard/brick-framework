@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -122,6 +123,27 @@ public:
         if (data == nullptr || address > bytes_.size() || size > bytes_.size() - address)
             return Status::invalid_argument;
         std::memcpy(data, bytes_.data() + address, size);
+        return Status::ok;
+    }
+
+    Status erase_sector(std::uint32_t address) override
+    {
+        if (address >= bytes_.size())
+            return Status::invalid_argument;
+        const std::size_t start = address - address % kSectorBytes;
+        std::fill(bytes_.begin() + static_cast<std::ptrdiff_t>(start),
+                  bytes_.begin() + static_cast<std::ptrdiff_t>(std::min(start + kSectorBytes, bytes_.size())), 0xFF);
+        return Status::ok;
+    }
+
+    /// As the chip does: a programmed byte keeps only the bits both have.
+    Status program(std::uint32_t address, const void* data, std::size_t size) override
+    {
+        if (data == nullptr || address > bytes_.size() || size > bytes_.size() - address)
+            return Status::invalid_argument;
+        const auto* bytes = static_cast<const std::uint8_t*>(data);
+        for (std::size_t index = 0; index < size; ++index)
+            bytes_[address + index] &= bytes[index];
         return Status::ok;
     }
 

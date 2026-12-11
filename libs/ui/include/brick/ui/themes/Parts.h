@@ -84,12 +84,30 @@ constexpr Color accent(const ThemeOptions& options, Color own)
     return options.has_accent ? options.accent : own;
 }
 
+/// How bright a colour looks, 0 to 255.
+constexpr std::uint32_t luma(Color color)
+{
+    return (299U * red8(color) + 587U * green8(color) + 114U * blue8(color)) / 1000U;
+}
+
+/// Light enough for dark text on it.
+constexpr bool is_light(Color color)
+{
+    return luma(color) >= 140U;
+}
+
+/// A colour moved by amount away from its own lightness: lighter from a dark
+/// one, darker from a light one (what is raised, pressed or drawn on it).
+constexpr Color stepped(Color color, Alpha amount)
+{
+    return mix(color, is_light(color) ? kBlack : kWhite, amount);
+}
+
 /// Text and icons on accent: a deep shade of it on a light accent, white on
 /// a dark one.
 constexpr Color on_accent(Color accent)
 {
-    const std::uint32_t luma = (299U * red8(accent) + 587U * green8(accent) + 114U * blue8(accent)) / 1000U;
-    return luma >= 140U ? mix(accent, kBlack, 215) : kWhite;
+    return is_light(accent) ? mix(accent, kBlack, 215) : kWhite;
 }
 
 /// The theme's colour for text on its accent (own) or one for the accent
@@ -104,6 +122,21 @@ constexpr Color on_accent(const ThemeOptions& options, Color own)
 constexpr Color tinted(const ThemeOptions& options, Color own, Color neutral, Alpha amount)
 {
     return options.has_accent ? mix(neutral, options.accent, amount) : own;
+}
+
+/// The text on background: the person's (options), the theme's light text
+/// (own) on a dark background, a deep shade of the background on a light one.
+constexpr Color text_on(const ThemeOptions& options, Color background, Color own)
+{
+    if (options.has_text)
+        return options.text;
+    return is_light(background) ? mix(background, kBlack, 225) : own;
+}
+
+/// The secondary text: the text a third of the way to the background.
+constexpr Color muted_on(Color text, Color background)
+{
+    return mix(text, background, 90);
 }
 
 }  // namespace brick::ui::themes::parts

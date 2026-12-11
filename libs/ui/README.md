@@ -206,13 +206,21 @@ time: an accent of their own (the text on it turns light or dark to stay
 readable; the tonal theme also tints its surfaces and text a little toward
 it), how round a tile is, 0 to `kMaxThemeRadius` pixels (the other surfaces
 follow in proportion, pills stay pills), and how much shows through the tiles
-in percent (the glass veil, the tonal fill). A theme built with options at run
-time is a `Theme` held by the application, given to `Ui::set_theme()`:
+in percent (the glass veil, the tonal fill). The colours of the page, of the
+tiles (cards, bars, sheets) and of the text can be given too; the theme makes
+the rest from them (raised and selected surfaces, lines, muted text), and on a
+light page or tile the text turns dark unless its colour is given. A theme
+built with options at run time is a `Theme` held by the application, given to
+`Ui::set_theme()`:
 
 ```cpp
 brick::ui::ThemeOptions options;
 options.has_accent   = true;
 options.accent       = brick::ui::hex(0xFF8FB8);
+options.has_page     = true;
+options.page         = brick::ui::hex(0x0D1626);
+options.has_surface  = true;
+options.surface      = brick::ui::hex(0x1B2A44);
 options.radius       = 8;
 options.translucency = 40;
 theme_ = brick::ui::themes::glass(kFonts, options);  // a member: Ui keeps a pointer

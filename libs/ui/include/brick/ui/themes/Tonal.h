@@ -19,6 +19,7 @@ constexpr Theme tonal(const ThemeFonts& fonts, const ThemeOptions& options = {})
     using parts::outlined;
     using parts::radius;
     using parts::rounded;
+    using parts::stepped;
     using parts::tinted;
 
     Theme theme{};
@@ -28,20 +29,38 @@ constexpr Theme tonal(const ThemeFonts& fonts, const ThemeOptions& options = {})
     const std::uint8_t     tile_radius = radius(options, kTile, kTile);
     const Alpha            solid       = parts::opacity(options, kOpaque, kOpaque);  // a tile's and a card's
 
-    Palette& colors      = theme.palette;
-    colors.page          = tinted(options, hex(0x12161E), hex(0x131416), 12);
-    colors.surface       = tinted(options, hex(0x1B202B), hex(0x1C1D21), 16);
-    colors.raised        = tinted(options, hex(0x2A3142), hex(0x2A2C32), 28);
-    colors.selected      = tinted(options, hex(0x34405A), hex(0x30333A), 56);
-    colors.text          = tinted(options, hex(0xE6E9F0), hex(0xE8E9EC), 10);
-    colors.muted         = tinted(options, hex(0xB3BBCB), hex(0xB6B9C0), 28);
-    colors.accent        = parts::accent(options, hex(0xA8C7FA));
-    colors.on_accent     = parts::on_accent(options, hex(0x0A2A57));
-    colors.line          = tinted(options, hex(0x2C3343), hex(0x2C2E34), 18);
-    colors.track         = colors.line;
-    colors.live          = hex(0xFFB4AB);
-    const Color outline  = tinted(options, hex(0x8A93A6), hex(0x8D9099), 36);
-    const Color icon_box = tinted(options, hex(0x232937), hex(0x232529), 18);
+    Palette& colors  = theme.palette;
+    colors.page      = tinted(options, hex(0x12161E), hex(0x131416), 12);
+    colors.surface   = tinted(options, hex(0x1B202B), hex(0x1C1D21), 16);
+    colors.raised    = tinted(options, hex(0x2A3142), hex(0x2A2C32), 28);
+    colors.selected  = tinted(options, hex(0x34405A), hex(0x30333A), 56);
+    colors.text      = tinted(options, hex(0xE6E9F0), hex(0xE8E9EC), 10);
+    colors.muted     = tinted(options, hex(0xB3BBCB), hex(0xB6B9C0), 28);
+    colors.accent    = parts::accent(options, hex(0xA8C7FA));
+    colors.on_accent = parts::on_accent(options, hex(0x0A2A57));
+    colors.line      = tinted(options, hex(0x2C3343), hex(0x2C2E34), 18);
+    colors.track     = colors.line;
+    colors.live      = hex(0xFFB4AB);
+    Color outline    = tinted(options, hex(0x8A93A6), hex(0x8D9099), 36);
+    Color icon_box   = tinted(options, hex(0x232937), hex(0x232529), 18);
+
+    // The person's page, tiles or text: the steps between them made anew.
+    if (options.has_page || options.has_surface)
+    {
+        colors.page     = options.has_page ? options.page : colors.page;
+        colors.surface  = options.has_surface ? options.surface : stepped(colors.page, 16);
+        colors.raised   = stepped(colors.surface, 16);
+        colors.selected = stepped(colors.surface, 26);
+        colors.line     = stepped(colors.surface, 16);
+        colors.track    = colors.line;
+        icon_box        = stepped(colors.surface, 6);
+    }
+    if (options.has_page || options.has_surface || options.has_text)
+    {
+        colors.text  = parts::text_on(options, colors.surface, colors.text);
+        colors.muted = parts::muted_on(colors.text, colors.surface);
+        outline      = mix(colors.surface, colors.text, 110);
+    }
 
     theme.page  = filled(colors.page);
     theme.bar   = filled(colors.surface);

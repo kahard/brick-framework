@@ -110,8 +110,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   kolor akcentu (tekst na nim jasny albo ciemny tak, żeby był czytelny; w
   motywie Tonalnym akcent lekko barwi też tła i teksty), zaokrąglenie
   kafelka 0–32 px (pozostałe powierzchnie w tej samej proporcji, kształty
-  pigułki zostają pigułkami) i przezroczystość kafelków w procentach (Szkło:
-  zasłona kafelka, Tonalny: krycie wypełnienia). Bez opcji motywy są takie
+  pigułki zostają pigułkami), przezroczystość kafelków w procentach (Szkło:
+  zasłona kafelka, Tonalny: krycie wypełnienia) oraz własne kolory tła,
+  kafelków i tekstu (z nich motyw wylicza resztę: powierzchnie podniesione i
+  zaznaczone, linie, tekst przygaszony; na jasnym tle albo kafelku tekst
+  robi się ciemny, chyba że podano jego kolor). Bez opcji motywy są takie
   same jak wcześniej i dalej dają się liczyć przy kompilacji,
 - płytka Panel 480 (ESP32-S3): podświetlenie ściemniane PWM (`backlight()`,
   LEDC, 5 kHz) zamiast samego włączenia przez sterownik wyświetlacza. Flaga

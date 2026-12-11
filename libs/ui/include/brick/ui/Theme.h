@@ -219,14 +219,23 @@ struct ListStyle
 /// The largest tile radius ThemeOptions::radius gives.
 inline constexpr std::int16_t kMaxThemeRadius = 32;
 
-/// What a person may change in a theme (brick/ui/themes/): its accent, how
-/// round its tiles and cards are (its sheets, pop-ups and choices follow;
-/// pills stay pills) and how much of what lies under a tile shows through
-/// it. Left as they are, the theme is its own.
+/// What a person may change in a theme (brick/ui/themes/): its accent, the
+/// colours of its page, tiles and text, how round its tiles and cards are
+/// (its sheets, pop-ups and choices follow; pills stay pills) and how much
+/// of what lies under a tile shows through it. The theme makes the rest from
+/// them: what is pressed or chosen, lines, tracks, the secondary text; on a
+/// light page or tile its text turns dark unless a text colour is given.
+/// Left as they are, the theme is its own.
 struct ThemeOptions
 {
     bool         has_accent   = false;
-    Color        accent       = 0;   ///< with has_accent; the text on it is chosen to be read
+    Color        accent       = 0;  ///< with has_accent; the text on it is chosen to be read
+    bool         has_page     = false;
+    Color        page         = 0;  ///< with has_page: behind everything
+    bool         has_surface  = false;
+    Color        surface      = 0;  ///< with has_surface: tiles, cards, bars, sheets
+    bool         has_text     = false;
+    Color        text         = 0;   ///< with has_text: text and icons
     std::int16_t radius       = -1;  ///< of a tile, 0 to kMaxThemeRadius pixels; -1: the theme's
     std::int16_t translucency = -1;  ///< percent of what is under a tile that shows through; -1: the theme's
 };

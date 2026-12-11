@@ -260,6 +260,61 @@ void test_theme_options()
     assert(themes::glass(kFonts, navy).palette.on_accent == kWhite);  // white on a dark one
     assert(themes::minimal(kFonts, navy).palette.accent == navy.accent);
     assert(themes::minimal(kFonts, navy).palette.live == navy.accent);
+
+    // The page and the tiles: the person's colours, the steps made from them;
+    // the text stays light on dark ones.
+    ThemeOptions blue;
+    blue.has_page    = true;
+    blue.page        = hex(0x0D1626);
+    blue.has_surface = true;
+    blue.surface     = hex(0x1B2A44);
+    const Theme deep = themes::tonal(kFonts, blue);
+    assert(deep.palette.page == blue.page && deep.page.fill == blue.page);
+    assert(deep.palette.surface == blue.surface && deep.tile.normal.fill == blue.surface
+           && deep.bar.fill == blue.surface);
+    assert(blue8(deep.palette.raised) > blue8(blue.surface) && deep.palette.raised != blue.surface);  // lighter
+    assert(deep.palette.text == kTonal.palette.text);
+    const Theme deep_glass = themes::glass(kFonts, blue);
+    assert(deep_glass.page.fill == blue.page && deep_glass.tile.normal.fill == blue.surface);
+    assert(deep_glass.tile.normal.fill_alpha == 43);  // a coloured veil, 83 % shows through
+    assert(deep_glass.tile.normal.stroke == kWhite);
+    const Theme deep_minimal = themes::minimal(kFonts, blue);
+    assert(deep_minimal.page.fill == blue.page && deep_minimal.tile.normal.fill == blue.surface);
+    assert(deep_minimal.tile.normal.fill_alpha == kOpaque && deep_minimal.tile.normal.stroke_alpha == kOpaque);
+
+    // A light page and tiles: dark text, steps darker, black veils on glass.
+    ThemeOptions paper;
+    paper.has_page    = true;
+    paper.page        = hex(0xEEF0F3);
+    paper.has_surface = true;
+    paper.surface     = hex(0xFFFFFF);
+    const Theme light = themes::tonal(kFonts, paper);
+    assert(themes::parts::luma(light.palette.text) < 64
+           && themes::parts::luma(light.palette.muted) > themes::parts::luma(light.palette.text));
+    assert(themes::parts::luma(light.palette.raised) < themes::parts::luma(paper.surface));
+    paper.has_surface       = false;
+    const Theme light_glass = themes::glass(kFonts, paper);
+    assert(light_glass.tile.normal.fill == 0 && light_glass.tile.normal.stroke == 0);  // black veil and hairline
+    assert(themes::parts::luma(light_glass.palette.text) < 64);
+    assert(themes::parts::luma(themes::minimal(kFonts, paper).palette.text) < 64);
+
+    // Only the page: tonal tiles a step lighter than it.
+    ThemeOptions page_only;
+    page_only.has_page        = true;
+    page_only.page            = hex(0x101010);
+    const Theme stepped_tonal = themes::tonal(kFonts, page_only);
+    assert(themes::parts::luma(stepped_tonal.palette.surface) > themes::parts::luma(page_only.page));
+
+    // A text colour of the person's goes everywhere, its muted shade too.
+    ThemeOptions cream;
+    cream.has_text = true;
+    cream.text     = hex(0xF3EAD8);
+    for (const Theme& theme :
+         { themes::tonal(kFonts, cream), themes::glass(kFonts, cream), themes::minimal(kFonts, cream) })
+    {
+        assert(theme.palette.text == cream.text);
+        assert(theme.palette.muted != cream.text);
+    }
 }
 
 void test_tree()

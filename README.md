@@ -65,7 +65,7 @@ struct and the board compiles only that. Link `BRICK::Boards` (or add
 |---|---|---|---|---|---|
 | JC1060 (Guition JC1060P470C) | `esp32/p4/Jc1060Board.h` | ESP32-P4 + ESP32-C6 | 7" 1024x600 MIPI DSI | GT911 | SD (SDMMC), Ethernet, Wi-Fi, ES8311 audio |
 | JC8012 | `esp32/p4/Jc8012Board.h` | ESP32-P4 + ESP32-C6 | 10.1" 800x1280 MIPI DSI | GSL3680 | SD (SDMMC), Wi-Fi, ES8311 audio |
-| Panel 480 | `esp32/s3/Panel480Board.h` | ESP32-S3 | 4" 480x480 ST7701S RGB | GT911 | SD (SPI), Wi-Fi, I2S amplifier |
+| Panel 480 | `esp32/s3/Panel480Board.h` | ESP32-S3 | 4" 480x480 ST7701S RGB | GT911 | PWM backlight, SD (SPI), Wi-Fi, I2S amplifier |
 | CYD (Cheap Yellow Display) | `esp32/wroom32/CydBoard.h` | ESP32 | 2.8" 320x240 ILI9341 | XPT2046 | SD, Wi-Fi, DAC audio; with or without PSRAM |
 | ESP-12F ST7789 | `esp8266/Esp12fSt7789Board.h` | ESP8266 | 240x240 ST7789 SPI | button | Wi-Fi |
 | Simulator | `pc/SimulatorBoard.h` | PC | any board's profile | mouse | everything above, simulated |

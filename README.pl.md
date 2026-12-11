@@ -65,7 +65,7 @@ a płytka kompiluje tylko to. Użycie: `BRICK::Boards` w CMake (albo
 |---|---|---|---|---|---|
 | JC1060 (Guition JC1060P470C) | `esp32/p4/Jc1060Board.h` | ESP32-P4 + ESP32-C6 | 7" 1024x600 MIPI DSI | GT911 | SD (SDMMC), Ethernet, Wi-Fi, dźwięk ES8311 |
 | JC8012 | `esp32/p4/Jc8012Board.h` | ESP32-P4 + ESP32-C6 | 10,1" 800x1280 MIPI DSI | GSL3680 | SD (SDMMC), Wi-Fi, dźwięk ES8311 |
-| Panel 480 | `esp32/s3/Panel480Board.h` | ESP32-S3 | 4" 480x480 ST7701S RGB | GT911 | SD (SPI), Wi-Fi, wzmacniacz I2S |
+| Panel 480 | `esp32/s3/Panel480Board.h` | ESP32-S3 | 4" 480x480 ST7701S RGB | GT911 | podświetlenie PWM, SD (SPI), Wi-Fi, wzmacniacz I2S |
 | CYD (Cheap Yellow Display) | `esp32/wroom32/CydBoard.h` | ESP32 | 2,8" 320x240 ILI9341 | XPT2046 | SD, Wi-Fi, dźwięk z DAC; z PSRAM albo bez |
 | ESP-12F ST7789 | `esp8266/Esp12fSt7789Board.h` | ESP8266 | 240x240 ST7789 SPI | przycisk | Wi-Fi |
 | Symulator | `pc/SimulatorBoard.h` | PC | profil dowolnej płytki | mysz | wszystko powyżej, symulowane |

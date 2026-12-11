@@ -106,6 +106,17 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   przepisuje sektory 4 KB, których dotyka zapis, i pomija sektory bez zmian.
   W symulatorze PC `--eeprom PLIK` trzyma EEPROM płytki w pliku między
   uruchomieniami (`PcByteStorage` z plikiem).
+- Lico: motywy budowane w czasie pracy z opcjami (`ThemeOptions`): własny
+  kolor akcentu (tekst na nim jasny albo ciemny tak, żeby był czytelny; w
+  motywie Tonalnym akcent lekko barwi też tła i teksty), zaokrąglenie
+  kafelka 0–32 px (pozostałe powierzchnie w tej samej proporcji, kształty
+  pigułki zostają pigułkami) i przezroczystość kafelków w procentach (Szkło:
+  zasłona kafelka, Tonalny: krycie wypełnienia). Bez opcji motywy są takie
+  same jak wcześniej i dalej dają się liczyć przy kompilacji,
+- płytka Panel 480 (ESP32-S3): podświetlenie ściemniane PWM (`backlight()`,
+  LEDC, 5 kHz) zamiast samego włączenia przez sterownik wyświetlacza. Flaga
+  `backlight` jest włączona w `Panel480DefaultFeatures`; własne `Features`
+  projektu bez tej flagi działają jak dotąd.
 
 ### Changed
 

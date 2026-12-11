@@ -26,4 +26,10 @@ inline constexpr bool audio_enabled = false;
 template <typename Features>
 inline constexpr bool audio_enabled<Features, std::void_t<decltype(Features::audio)>> = Features::audio;
 
+template <typename Features, typename = void>
+inline constexpr bool backlight_enabled = false;
+
+template <typename Features>
+inline constexpr bool backlight_enabled<Features, std::void_t<decltype(Features::backlight)>> = Features::backlight;
+
 }  // namespace brick::boards::common

@@ -31,6 +31,7 @@ English version: [README.md](README.md).
 | Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji, `NorFlashCatalog` (producent, model i rozmiar z ID JEDEC) |
 | Sieć | `INetworkInterface`, `IWifiStation`, `IWifiAccessPoint`, `IDnsResolver`, `ITcpSocket`, `ITcpListener`, `IUdpSocket` | `WifiManager` (najsilniejsza znana sieć, ponawianie, hotspot zapasowy), `NetworkSelector` (Ethernet przed Wi-Fi), `HttpProbe`, `HttpServer` (także duże treści zapytań), strona konfiguracji Wi-Fi (`WifiSetupPortal`, `CaptiveDns`, `WifiCredentialStore`) |
 | Koprocesor Wi-Fi | powyższe interfejsy sieciowe, `ISerialPort` | `SerialPacketLink` (SLIP, CRC-16, selektywne powtarzanie), `RemoteNetworkHost` / `RemoteNetworkDevice`: mikrokontroler bez radia używa ESP32 na UART-cie jako swojej sieci |
+| Formaty danych | | `JsonReader` (JSON token po tokenie: bez sterty, bez rekurencji, liczby stałoprzecinkowe) |
 | System | `IFirmwareUpdate`, `IMemoryProvider`, `ILogger`, `IClock`, `ITimeProvider` | aktualizacja programu koprocesora przez łącze, `MemoryBlock`, `SerialLogger`, `NullLogger`, `PeriodicTimer`, `Timer` |
 
 Przewodniki (po angielsku): [sieć](docs/network.md), [dźwięk](docs/audio.md),

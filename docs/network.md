@@ -8,7 +8,7 @@ on an ESP32-S3 over Wi-Fi, on an ESP32-P4 over Ethernet and in the PC
 simulator.
 
 ```text
-application        WifiManager   NetworkSelector   HttpProbe   WifiSetupPortal (HttpServer, CaptiveDns,
+application        WifiManager   NetworkSelector   HttpProbe, MqttClient   WifiSetupPortal (HttpServer, CaptiveDns,
                                                                 WifiCredentialStore)   (libs/core, portable)
                         |               |               |               |
 interfaces         IWifiStation  INetworkInterface  IDnsResolver, ITcpSocket, ITcpListener, IUdpSocket
@@ -71,6 +71,34 @@ host, connects, sends `GET` and reads the status code, with a time limit, and
 reports how long each step took. Against
 `connectivitycheck.gstatic.com/generate_204` a working connection answers
 204; a captive portal answers something else.
+
+`MqttClient` is an MQTT 3.1.1 client over one `ITcpSocket` and an
+`IDnsResolver`, without heap: the packets, up to 32 subscriptions and four
+QoS 1 messages waiting for their acknowledgement live in fixed buffers (about
+11 KB in all). It connects with a clean session, sends a keep-alive, and when
+the connection fails or ends it tries again after 1, 2, 4 ... 32 s, sending
+the subscriptions again and the QoS 1 messages the broker did not
+acknowledge. Messages come to an `IMqttHandler` from inside `update()`; a
+received packet larger than 2 KB is skipped and counted. A last will (e.g.
+`panel/hall/online` = `0`, retained) tells the others when the device went
+away without saying goodbye. `MqttTopic` matches topic names against filters
+with `+` and `#`.
+
+```cpp
+class Lamps final : public IMqttHandler
+{
+    void on_message(const char* topic, const std::uint8_t* payload, std::size_t size, bool retained) override;
+    void on_connection(bool connected) override;
+};
+
+MqttClient   mqtt(dns, socket, time, lamps);
+MqttSettings settings;
+settings.host      = "broker.local";
+settings.client_id = "panel-hall";
+mqtt.subscribe("home/+/lamp");      // kept and sent again after every connection
+mqtt.start(settings);               // then mqtt.update() in the loop
+mqtt.publish("home/hall/lamp/set", "ON");
+```
 
 `WifiSetupPortal` is a device's Wi-Fi setup page. It serves, through
 `HttpServer` (one connection at a time, request and response in fixed
@@ -215,7 +243,9 @@ network hardware.
 
 ## Limits
 
-- IPv4 only, plain TCP; no TLS (HTTPS) yet.
+- IPv4 only, plain TCP; no TLS (HTTPS, MQTT over TLS) yet.
+- `MqttClient`: MQTT 3.1.1 with a clean session; receives with QoS 0 or 1,
+  publishes with QoS 0 or 1 (no QoS 2), at most 2 KB a packet.
 - One stored network (`WifiCredentialStore`); the password is stored in plain
   text (NVS, EEPROM), as ESP-IDF and Arduino store theirs.
 - The setup page is plain HTTP without a login: anyone who joins the hotspot

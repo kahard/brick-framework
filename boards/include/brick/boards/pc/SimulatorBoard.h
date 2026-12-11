@@ -56,9 +56,10 @@ public:
 
     SimulatorBoard(const SimulatorBoardConfig& config, const brick::platform::pc::SimulatorOptions& options)
         : config_(config), time_(options.manual_time), logger_(config.debug_log),
-          display_({ config.width, config.height, config.frame_buffers }), sd_(options.fs_root), eeprom_(kEepromBytes),
-          flash_(kFlashId, kFlashBytes), serial_(options.serial_input), wifi_(time_, options.wifi_networks),
-          ethernet_("ethernet", options.offline), simulator_(options, display_, time_, config.name)
+          display_({ config.width, config.height, config.frame_buffers }), sd_(options.fs_root),
+          eeprom_(kEepromBytes, options.eeprom_file), flash_(kFlashId, kFlashBytes), serial_(options.serial_input),
+          wifi_(time_, options.wifi_networks), ethernet_("ethernet", options.offline),
+          simulator_(options, display_, time_, config.name)
     {
         simulator_.attach(touch_);
         if (config.button)

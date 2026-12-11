@@ -3,6 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fstream>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "brick/Status.h"
@@ -43,11 +46,27 @@ private:
     std::uint32_t beeps_   = 0;
 };
 
-/// EEPROM-like byte storage in memory, blank (0xFF) at start.
+/// EEPROM-like byte storage in memory, blank (0xFF) at start. Given a file,
+/// it starts with the file's bytes and writes each change through to it, so
+/// what an application keeps survives a restart of the simulator.
 class PcByteStorage final : public brick::interfaces::storage::IByteStorage
 {
 public:
     explicit PcByteStorage(std::size_t capacity) : bytes_(capacity, 0xFF) {}
+
+    /// path: the file holding the bytes ("" for none); created blank when
+    /// missing, a shorter one is padded.
+    PcByteStorage(std::size_t capacity, std::string path) : bytes_(capacity, 0xFF), path_(std::move(path))
+    {
+        if (path_.empty())
+            return;
+        std::ifstream in(path_, std::ios::binary);
+        if (in)
+            in.read(reinterpret_cast<char*>(bytes_.data()), static_cast<std::streamsize>(bytes_.size()));
+        save_all();
+    }
+
+    const std::string& path() const { return path_; }
 
     Status read(std::uint32_t address, void* data, std::size_t size) override
     {
@@ -62,7 +81,12 @@ public:
         if (data == nullptr || !fits(address, size))
             return Status::invalid_argument;
         std::memcpy(bytes_.data() + address, data, size);
-        return Status::ok;
+        if (path_.empty())
+            return Status::ok;
+        std::fstream file(path_, std::ios::binary | std::ios::in | std::ios::out);
+        file.seekp(static_cast<std::streamoff>(address));
+        file.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
+        return file ? Status::ok : Status::error;
     }
 
 private:
@@ -71,7 +95,14 @@ private:
         return address <= bytes_.size() && size <= bytes_.size() - address;
     }
 
+    void save_all() const
+    {
+        std::ofstream out(path_, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(bytes_.data()), static_cast<std::streamsize>(bytes_.size()));
+    }
+
     std::vector<std::uint8_t> bytes_;
+    std::string               path_;
 };
 
 /// Blank NOR flash in memory that answers with a fixed JEDEC ID.

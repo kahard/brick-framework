@@ -96,6 +96,16 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   prosto z miejsca, w którym leżą (strona spakowana we flashu), bez
   kopiowania do bufora odpowiedzi; `HttpServer` zna też kody 403, 409, 500 i
   503.
+- `brick::core::storage::DocumentStore`: jeden dokument (np. plik JSON z
+  ustawieniami, do zadanej pojemności) w pamięci bajtowej (EEPROM, partycja
+  flasha, plik) w dwóch kopiach z nagłówkiem: numer kolejny, rozmiar i suma
+  FNV-1a. Zapis idzie na kopię inną niż ostatnio odczytana, nagłówek na końcu,
+  więc zanik zasilania w trakcie zapisu zostawia poprzedni dokument (test
+  przerywa zapis po każdym bajcie). Odczyt kawałkami po 512 B, bez sterty.
+  `EspPartitionStorage` (ESP32) to `IByteStorage` na partycji danych flasha:
+  przepisuje sektory 4 KB, których dotyka zapis, i pomija sektory bez zmian.
+  W symulatorze PC `--eeprom PLIK` trzyma EEPROM płytki w pliku między
+  uruchomieniami (`PcByteStorage` z plikiem).
 
 ### Changed
 

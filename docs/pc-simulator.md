@@ -183,6 +183,7 @@ Every PC entry point understands:
 --scale N               window zoom factor
 --screenshot FILE.ppm   save the last frame when stopping
 --fs DIR                directory used as the SD card (default: sdcard)
+--eeprom FILE           keep the EEPROM in FILE across runs (default: in memory)
 --serial-in FILE        bytes the serial port receives
 --touch X,Y@MS[+DUR]    touch at MS milliseconds for DUR ms (repeatable)
 --press MS[+DUR]        press the button at MS for DUR ms (repeatable)
@@ -281,7 +282,7 @@ struct Services
 | DNS, TCP | `EspDnsResolver`, `EspTcpSocket` | `PcDnsResolver`, `PcTcpSocket` |
 | memory | `EspMemory` (`heap_caps`) | `board.memory()` |
 | time, logging | `FreeRtosTime`, `EspIdfLogger` | `board.time()`, `board.logger()` |
-| EEPROM, NOR flash | the I2C EEPROM and SPI flash drivers | `board.eeprom()`, `board.flash()`: blank memory |
+| EEPROM, NOR flash | the I2C EEPROM and SPI flash drivers | `board.eeprom()`, `board.flash()`: blank memory; the EEPROM in the file of `--eeprom`, kept across runs |
 | a buzzer | the board buzzer | `board.buzzer()`: counts beeps |
 
 An application with assets, for example (the embedded entry point is the same

@@ -71,7 +71,16 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   na rdzeniu OTG HS z wbudowanym PHY full-speed (PB14/PB15). Zegar 48 MHz
   daje PLL3 Q, które `LtdcDisplay` teraz włącza razem z zegarem pikseli.
   ST-1656: pendrive w gnieździe micro-USB zamontowany, 256 B zapisane i
-  odczytane w 60 ms.
+  odczytane w 60 ms,
+- `brick::core::format::JsonReader`: czytnik JSON (RFC 8259) token po
+  tokenie, bez sterty, bez kopiowania i bez rekurencji (zagnieżdżenie do 32
+  poziomów na stosie bitów). Gramatyka sprawdzana w trakcie czytania; błąd
+  podaje przyczynę, miejsce i linię. Napisy dekodowane dopiero na żądanie do
+  bufora wywołującego (escape'y, `\uXXXX` i pary zastępcze jako UTF-8,
+  obcięcie między znakami), porównanie bez bufora (`is()`), `skip()` dla
+  nieznanych wartości. Liczby jako całkowite albo stałoprzecinkowe z
+  zaokrągleniem (`fixed(value, decimals)`), bez liczb zmiennoprzecinkowych.
+  Pod konfigurację paneli zapisywaną jako JSON.
 
 ### Changed
 

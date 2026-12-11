@@ -81,6 +81,16 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   nieznanych wartości. Liczby jako całkowite albo stałoprzecinkowe z
   zaokrągleniem (`fixed(value, decimals)`), bez liczb zmiennoprzecinkowych.
   Pod konfigurację paneli zapisywaną jako JSON.
+- `brick::core::network::MqttClient`: klient MQTT 3.1.1 na jednym
+  `ITcpSocket`, bez sterty (pakiety, do 32 subskrypcji i 4 wiadomości QoS 1
+  czekające na potwierdzenie w stałych buforach, ok. 11 KB). Czysta sesja,
+  keep-alive, ponowne łączenie po 1, 2, 4 ... 32 s z ponownym wysłaniem
+  subskrypcji i niepotwierdzonych wiadomości QoS 1, ostatnia wola, logowanie
+  użytkownikiem i hasłem, wiadomości przez `IMqttHandler`; pakiet większy niż
+  2 KB jest pomijany i liczony. `MqttTopic` dopasowuje tematy do filtrów z `+`
+  i `#`. Sprawdzony z Mosquitto 2.0: QoS 0 i 1, wiadomość 1500 B, wiadomości
+  zachowane, keep-alive 5 s, odmowa przy złym haśle (kod 5), ostatnia wola po
+  zerwaniu połączenia. Bez TLS.
 
 ### Changed
 

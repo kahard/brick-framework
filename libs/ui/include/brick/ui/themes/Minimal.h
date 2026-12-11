@@ -8,7 +8,9 @@ namespace brick::ui::themes
 
 /// Pure black, hairlines and an orange accent; almost nothing is filled, so
 /// it is the cheapest look to draw. Set in Space Grotesk in the mock-ups.
-constexpr Theme minimal(const ThemeFonts& fonts)
+/// With options: the accent and the radius of the tiles' and buttons'
+/// outlines (square); a tile has nothing to see through.
+constexpr Theme minimal(const ThemeFonts& fonts, const ThemeOptions& options = {})
 {
     using parts::filled;
     using parts::kBlack;
@@ -18,6 +20,8 @@ constexpr Theme minimal(const ThemeFonts& fonts)
     Theme theme{};
     theme.fonts = fonts;
 
+    const Surface shape = parts::rounded({}, parts::radius(options, 0, 0));  // a tile's and a button's
+
     Palette& colors     = theme.palette;
     colors.page         = kBlack;
     colors.surface      = kBlack;
@@ -25,8 +29,8 @@ constexpr Theme minimal(const ThemeFonts& fonts)
     colors.selected     = hex(0x1A1A1A);
     colors.text         = hex(0xFFFFFF);
     colors.muted        = hex(0x8C8C8C);
-    colors.accent       = hex(0xFF8A3D);
-    colors.on_accent    = kBlack;
+    colors.accent       = parts::accent(options, hex(0xFF8A3D));
+    colors.on_accent    = parts::on_accent(options, kBlack);
     colors.line         = hex(0x262626);
     colors.track        = hex(0x3A3A3A);
     colors.live         = colors.accent;
@@ -54,9 +58,9 @@ constexpr Theme minimal(const ThemeFonts& fonts)
     ButtonStyle& tonal_button     = theme.tonal_button;
     tonal_button.width            = 120;
     tonal_button.height           = 40;
-    tonal_button.normal           = outlined({}, outline);
-    tonal_button.pressed          = outlined({}, colors.accent);
-    tonal_button.selected         = outlined({}, colors.accent);
+    tonal_button.normal           = outlined(shape, outline);
+    tonal_button.pressed          = outlined(shape, colors.accent);
+    tonal_button.selected         = outlined(shape, colors.accent);
     tonal_button.content          = colors.text;
     tonal_button.content_pressed  = colors.accent;
     tonal_button.content_selected = colors.accent;
@@ -64,9 +68,9 @@ constexpr Theme minimal(const ThemeFonts& fonts)
     // A tile is an outline; pressed or selected, the outline and the text
     // take the accent.
     TileStyle& tile       = theme.tile;
-    tile.normal           = outlined({}, outline);
-    tile.pressed          = parts::accented(outlined({}, 0), kAccentStroke);
-    tile.selected         = parts::accented(outlined({}, 0, kOpaque, 2), kAccentStroke);
+    tile.normal           = outlined(shape, outline);
+    tile.pressed          = parts::accented(outlined(shape, 0), kAccentStroke);
+    tile.selected         = parts::accented(outlined(shape, 0, kOpaque, 2), kAccentStroke);
     tile.content          = Ink::text;
     tile.content_pressed  = Ink::accent;
     tile.content_selected = Ink::accent;

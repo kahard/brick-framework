@@ -201,6 +201,24 @@ The fonts are the application's (`ThemeFonts`): the mock-ups use Plus Jakarta
 Sans, Inter and Space Grotesk; four sizes of one family with Polish letters are
 about 25 KB.
 
+Each theme takes options (`ThemeOptions`), for a look a person chooses at run
+time: an accent of their own (the text on it turns light or dark to stay
+readable; the tonal theme also tints its surfaces and text a little toward
+it), how round a tile is, 0 to `kMaxThemeRadius` pixels (the other surfaces
+follow in proportion, pills stay pills), and how much shows through the tiles
+in percent (the glass veil, the tonal fill). A theme built with options at run
+time is a `Theme` held by the application, given to `Ui::set_theme()`:
+
+```cpp
+brick::ui::ThemeOptions options;
+options.has_accent   = true;
+options.accent       = brick::ui::hex(0xFF8FB8);
+options.radius       = 8;
+options.translucency = 40;
+theme_ = brick::ui::themes::glass(kFonts, options);  // a member: Ui keeps a pointer
+ui.set_theme(theme_);
+```
+
 ## Cost
 
 Cortex-M7 (`-Os`): drawing 4.8 KB of code, the tree, touch and outputs 6.5 KB,

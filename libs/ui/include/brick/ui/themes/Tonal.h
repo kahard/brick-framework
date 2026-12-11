@@ -9,38 +9,46 @@ namespace brick::ui::themes
 /// The default look: opaque tonal surfaces in a few shades of blue-grey,
 /// pills, a light blue accent. Nothing is translucent, so a moved widget
 /// costs only its own pixels and the look is the same on any panel. Set in
-/// Plus Jakarta Sans in the mock-ups.
-constexpr Theme tonal(const ThemeFonts& fonts)
+/// Plus Jakarta Sans in the mock-ups. With options: the accent (the
+/// surfaces take shades of it), the tiles' radius (16) and how much of what
+/// is under a tile shows through it (nothing).
+constexpr Theme tonal(const ThemeFonts& fonts, const ThemeOptions& options = {})
 {
     using parts::accented;
     using parts::filled;
     using parts::outlined;
+    using parts::radius;
     using parts::rounded;
+    using parts::tinted;
 
     Theme theme{};
     theme.fonts = fonts;
 
+    constexpr std::uint8_t kTile       = 16;
+    const std::uint8_t     tile_radius = radius(options, kTile, kTile);
+    const Alpha            solid       = parts::opacity(options, kOpaque, kOpaque);  // a tile's and a card's
+
     Palette& colors      = theme.palette;
-    colors.page          = hex(0x12161E);
-    colors.surface       = hex(0x1B202B);
-    colors.raised        = hex(0x2A3142);
-    colors.selected      = hex(0x34405A);
-    colors.text          = hex(0xE6E9F0);
-    colors.muted         = hex(0xB3BBCB);
-    colors.accent        = hex(0xA8C7FA);
-    colors.on_accent     = hex(0x0A2A57);
-    colors.line          = hex(0x2C3343);
-    colors.track         = hex(0x2C3343);
+    colors.page          = tinted(options, hex(0x12161E), hex(0x131416), 12);
+    colors.surface       = tinted(options, hex(0x1B202B), hex(0x1C1D21), 16);
+    colors.raised        = tinted(options, hex(0x2A3142), hex(0x2A2C32), 28);
+    colors.selected      = tinted(options, hex(0x34405A), hex(0x30333A), 56);
+    colors.text          = tinted(options, hex(0xE6E9F0), hex(0xE8E9EC), 10);
+    colors.muted         = tinted(options, hex(0xB3BBCB), hex(0xB6B9C0), 28);
+    colors.accent        = parts::accent(options, hex(0xA8C7FA));
+    colors.on_accent     = parts::on_accent(options, hex(0x0A2A57));
+    colors.line          = tinted(options, hex(0x2C3343), hex(0x2C2E34), 18);
+    colors.track         = colors.line;
     colors.live          = hex(0xFFB4AB);
-    const Color outline  = hex(0x8A93A6);
-    const Color icon_box = hex(0x232937);
+    const Color outline  = tinted(options, hex(0x8A93A6), hex(0x8D9099), 36);
+    const Color icon_box = tinted(options, hex(0x232937), hex(0x232529), 18);
 
     theme.page  = filled(colors.page);
     theme.bar   = filled(colors.surface);
-    theme.sheet = rounded(filled(colors.surface), 28, kTopCorners);
-    theme.card  = filled(colors.surface, 24);
-    theme.popup = outlined(filled(colors.surface, 18), colors.line);
-    theme.badge = filled(colors.raised, 8);
+    theme.sheet = rounded(filled(colors.surface), radius(options, 28, kTile), kTopCorners);
+    theme.card  = filled(colors.surface, radius(options, 24, kTile), solid);
+    theme.popup = outlined(filled(colors.surface, radius(options, 18, kTile)), colors.line);
+    theme.badge = filled(colors.raised, radius(options, 8, kTile));
 
     ButtonStyle& icon     = theme.icon_button;
     icon.pressed          = filled(colors.raised, kPill);
@@ -53,8 +61,8 @@ constexpr Theme tonal(const ThemeFonts& fonts)
     ButtonStyle& primary     = theme.primary_button;
     primary.width            = 64;
     primary.height           = 48;
-    primary.normal           = filled(colors.accent, 16);
-    primary.pressed          = filled(mix(colors.accent, colors.on_accent, 40), 16);
+    primary.normal           = filled(colors.accent, tile_radius);
+    primary.pressed          = filled(mix(colors.accent, colors.on_accent, 40), tile_radius);
     primary.selected         = primary.normal;
     primary.content          = colors.on_accent;
     primary.content_pressed  = colors.on_accent;
@@ -72,12 +80,12 @@ constexpr Theme tonal(const ThemeFonts& fonts)
     tonal_button.content_selected = colors.on_accent;
 
     // A tile: raised when pressed, outlined in its accent when selected.
-    TileStyle& tile       = theme.tile;
-    tile.normal           = filled(colors.surface, 16);
-    tile.pressed          = filled(colors.raised, 16);
-    tile.selected         = accented(outlined(filled(colors.surface, 16), 0, kOpaque, 2), kAccentStroke);
-    tile.content          = Ink::text;
-    tile.content_pressed  = Ink::text;
+    TileStyle& tile      = theme.tile;
+    tile.normal          = filled(colors.surface, tile_radius, solid);
+    tile.pressed         = filled(colors.raised, tile_radius, solid);
+    tile.selected        = accented(outlined(filled(colors.surface, tile_radius, solid), 0, kOpaque, 2), kAccentStroke);
+    tile.content         = Ink::text;
+    tile.content_pressed = Ink::text;
     tile.content_selected = Ink::accent;
 
     SliderStyle& slider = theme.slider;
@@ -103,14 +111,14 @@ constexpr Theme tonal(const ThemeFonts& fonts)
     toggle.knob_on_color  = colors.on_accent;
 
     SegmentedStyle& choices = theme.segmented;
-    choices.frame           = filled(colors.page, 20);  // darker than the card it sits on
-    choices.indicator       = filled(colors.selected, 16);
+    choices.frame           = filled(colors.page, radius(options, 20, kTile));  // darker than the card it sits on
+    choices.indicator       = filled(colors.selected, tile_radius);
     choices.text            = colors.muted;
     choices.text_selected   = colors.accent;
 
     ListStyle& list     = theme.list;
-    list.row_pressed    = filled(colors.raised, 22);
-    list.row_selected   = filled(colors.selected, 22);
+    list.row_pressed    = filled(colors.raised, radius(options, 22, kTile));
+    list.row_selected   = filled(colors.selected, radius(options, 22, kTile));
     list.icon_surface   = filled(icon_box, kPill);
     list.icon           = colors.accent;
     list.title          = colors.text;

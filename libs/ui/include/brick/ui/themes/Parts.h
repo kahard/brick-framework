@@ -4,6 +4,7 @@
 
 #include "brick/ui/Color.h"
 #include "brick/ui/Surface.h"
+#include "brick/ui/Theme.h"
 
 /// Short forms for building the surfaces of a theme.
 namespace brick::ui::themes::parts
@@ -52,6 +53,57 @@ constexpr Surface lined(Color stroke, std::uint8_t edges, std::uint8_t width = 1
     surface.stroke_width = width;
     surface.edges        = edges;
     return surface;
+}
+
+/// A radius of the theme (own, where its tiles have tile) with the tiles'
+/// radius from options: the others in step with it, a pill stays a pill.
+constexpr std::uint8_t radius(const ThemeOptions& options, std::uint8_t own, std::uint8_t tile)
+{
+    if (options.radius < 0 || own == kPill)
+        return own;
+    const std::uint32_t wanted =
+        static_cast<std::uint32_t>(options.radius > kMaxThemeRadius ? kMaxThemeRadius : options.radius);
+    if (tile == 0)
+        return static_cast<std::uint8_t>(wanted);
+    return static_cast<std::uint8_t>((own * wanted + tile / 2U) / tile);
+}
+
+/// An opacity of the theme (own) with the translucency from options: 0 %
+/// gives full, 100 % nothing.
+constexpr Alpha opacity(const ThemeOptions& options, Alpha own, Alpha full)
+{
+    if (options.translucency < 0)
+        return own;
+    const std::uint32_t percent = static_cast<std::uint32_t>(options.translucency > 100 ? 100 : options.translucency);
+    return static_cast<Alpha>((full * (100U - percent) + 50U) / 100U);
+}
+
+/// The theme's accent (own) or the one from options.
+constexpr Color accent(const ThemeOptions& options, Color own)
+{
+    return options.has_accent ? options.accent : own;
+}
+
+/// Text and icons on accent: a deep shade of it on a light accent, white on
+/// a dark one.
+constexpr Color on_accent(Color accent)
+{
+    const std::uint32_t luma = (299U * red8(accent) + 587U * green8(accent) + 114U * blue8(accent)) / 1000U;
+    return luma >= 140U ? mix(accent, kBlack, 215) : kWhite;
+}
+
+/// The theme's colour for text on its accent (own) or one for the accent
+/// from options.
+constexpr Color on_accent(const ThemeOptions& options, Color own)
+{
+    return options.has_accent ? on_accent(options.accent) : own;
+}
+
+/// A neutral colour of the theme (own) tinted towards the accent from
+/// options by amount; own when the accent is the theme's.
+constexpr Color tinted(const ThemeOptions& options, Color own, Color neutral, Alpha amount)
+{
+    return options.has_accent ? mix(neutral, options.accent, amount) : own;
 }
 
 }  // namespace brick::ui::themes::parts

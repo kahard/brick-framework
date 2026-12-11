@@ -208,6 +208,60 @@ void test_themes()
     }
 }
 
+void test_theme_options()
+{
+    // Without options a theme is its own, at compile time too.
+    static_assert(themes::glass(kFonts, {}).tile.normal.radius == 18);
+    assert(kGlass.tile.normal.fill_alpha == 11 && kGlass.tile.pressed.fill_alpha == 46);
+    assert(kGlass.palette.accent == hex(0x4FD1C5) && kGlass.palette.on_accent == hex(0x04211D));
+    assert(kTonal.tile.normal.radius == 16 && kTonal.card.radius == 24 && kTonal.tile.normal.fill_alpha == kOpaque);
+    assert(kTonal.palette.page == hex(0x12161E) && kTonal.palette.surface == hex(0x1B202B));
+    assert(kMinimal.tile.normal.radius == 0 && kMinimal.palette.accent == hex(0xFF8A3D));
+
+    // The radius: the tiles' as asked, the rest in step, pills kept.
+    ThemeOptions round;
+    round.radius      = 8;
+    const Theme glass = themes::glass(kFonts, round);
+    assert(glass.tile.normal.radius == 8 && glass.tile.selected.radius == 8 && glass.card.radius == 8);
+    assert(glass.sheet.radius == 10);  // 22 / 18 of the tiles'
+    assert(glass.badge.radius == kPill && glass.primary_button.normal.radius == kPill);
+    const Theme tonal = themes::tonal(kFonts, round);
+    assert(tonal.tile.normal.radius == 8 && tonal.card.radius == 12 && tonal.sheet.radius == 14);
+    assert(themes::minimal(kFonts, round).tile.normal.radius == 8);
+    round.radius = 0;
+    assert(themes::tonal(kFonts, round).card.radius == 0 && themes::glass(kFonts, round).popup.radius == 0);
+    round.radius = 100;
+    assert(themes::glass(kFonts, round).tile.normal.radius == kMaxThemeRadius);
+
+    // Translucency: 0 % covers, 100 % shows all.
+    ThemeOptions clear;
+    clear.translucency = 0;
+    assert(themes::glass(kFonts, clear).tile.normal.fill_alpha == 64);
+    assert(themes::glass(kFonts, clear).tile.pressed.fill_alpha == 99);
+    assert(themes::tonal(kFonts, clear).tile.normal.fill_alpha == kOpaque);
+    clear.translucency = 50;
+    assert(themes::tonal(kFonts, clear).tile.normal.fill_alpha == 128
+           && themes::tonal(kFonts, clear).card.fill_alpha == 128);
+    clear.translucency = 100;
+    assert(themes::glass(kFonts, clear).card.fill_alpha == 0
+           && themes::tonal(kFonts, clear).tile.pressed.fill_alpha == 0);
+
+    // An accent: the tonal surfaces take shades of it, the text on it is read.
+    ThemeOptions pink;
+    pink.has_accent   = true;
+    pink.accent       = hex(0xFF8FB8);
+    const Theme toned = themes::tonal(kFonts, pink);
+    assert(toned.palette.accent == pink.accent && toned.palette.page != kTonal.palette.page);
+    assert(red8(toned.palette.surface) > green8(toned.palette.surface));              // pink, not the blue-grey
+    assert(toned.palette.on_accent != kWhite && red8(toned.palette.on_accent) < 64);  // dark on a light accent
+    ThemeOptions navy;
+    navy.has_accent = true;
+    navy.accent     = hex(0x1A237E);
+    assert(themes::glass(kFonts, navy).palette.on_accent == kWhite);  // white on a dark one
+    assert(themes::minimal(kFonts, navy).palette.accent == navy.accent);
+    assert(themes::minimal(kFonts, navy).palette.live == navy.accent);
+}
+
 void test_tree()
 {
     Box root, a, b, c, d;
@@ -987,6 +1041,7 @@ void test_frame_buffer_output()
 int main()
 {
     test_themes();
+    test_theme_options();
     test_tree();
     test_invalidation();
     test_dirty_region();

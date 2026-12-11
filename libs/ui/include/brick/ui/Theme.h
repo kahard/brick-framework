@@ -216,11 +216,27 @@ struct ListStyle
     Color        mark           = 0;  ///< the mark of the chosen row
 };
 
+/// The largest tile radius ThemeOptions::radius gives.
+inline constexpr std::int16_t kMaxThemeRadius = 32;
+
+/// What a person may change in a theme (brick/ui/themes/): its accent, how
+/// round its tiles and cards are (its sheets, pop-ups and choices follow;
+/// pills stay pills) and how much of what lies under a tile shows through
+/// it. Left as they are, the theme is its own.
+struct ThemeOptions
+{
+    bool         has_accent   = false;
+    Color        accent       = 0;   ///< with has_accent; the text on it is chosen to be read
+    std::int16_t radius       = -1;  ///< of a tile, 0 to kMaxThemeRadius pixels; -1: the theme's
+    std::int16_t translucency = -1;  ///< percent of what is under a tile that shows through; -1: the theme's
+};
+
 /// A look: colours, fonts and how each kind of widget is drawn, all of it
 /// data. Themes are built by constexpr functions (brick/ui/themes/) and kept
-/// in flash; Ui::set_theme() changes the look at run time. Sizes a layout
-/// uses (ButtonStyle::width, bar_height, ...) belong to the theme as well,
-/// so an application lays its screen out again after a change.
+/// in flash, or built at run time with a person's ThemeOptions;
+/// Ui::set_theme() changes the look at run time. Sizes a layout uses
+/// (ButtonStyle::width, bar_height, ...) belong to the theme as well, so an
+/// application lays its screen out again after a change.
 struct Theme
 {
     Palette    palette;

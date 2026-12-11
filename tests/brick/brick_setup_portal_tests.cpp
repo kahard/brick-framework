@@ -49,6 +49,12 @@ bool contains(const std::string& text, const char* part)
     return text.find(part) != std::string::npos;
 }
 
+bool ends_with(const std::string& text, const char* suffix)
+{
+    const std::size_t length = std::strlen(suffix);
+    return text.size() >= length && text.compare(text.size() - length, length, suffix) == 0;
+}
+
 void test_http_form_value()
 {
     using brick::core::network::http_form_value;
@@ -76,6 +82,30 @@ void test_http_response()
     HttpResponse digits(small, sizeof(small));
     digits.number(-1205).text(" ").number(0);
     assert(std::strcmp(digits.data(), "-1205 0") == 0);
+
+    // Headers after start(), the blank line before the body.
+    char         page[160];
+    HttpResponse zipped(page, sizeof(page));
+    zipped.start(200, "text/html").header("Content-Encoding", "gzip").text("<p>");
+    assert(contains(zipped.data(), "Connection: close\r\nContent-Encoding: gzip\r\n\r\n<p>"));
+    zipped.header("X-Late", "1");  // after the body: not written
+    assert(zipped.truncated() && !contains(zipped.data(), "X-Late"));
+
+    // Only headers: end() closes them.
+    HttpResponse empty(page, sizeof(page));
+    empty.start(204, "text/plain").header("X-A", "b");
+    assert(!contains(empty.data(), "\r\n\r\n"));
+    empty.end();
+    empty.end();
+    assert(ends_with(empty.data(), "X-A: b\r\n\r\n"));
+
+    // Attached bytes end the body.
+    static const std::uint8_t kBytes[] = { 1, 0, 2 };
+    HttpResponse              attached(page, sizeof(page));
+    attached.start(200, "application/octet-stream").attach(kBytes, sizeof(kBytes));
+    assert(ends_with(attached.data(), "\r\n\r\n") && attached.attached() == kBytes && attached.attached_size() == 3);
+    attached.text("more");
+    assert(attached.truncated() && !contains(attached.data(), "more"));
 }
 
 /// Handler that records the request and answers with its path.
@@ -153,6 +183,53 @@ void test_http_server_answers_get_and_post()
     rig.serve(full);
     assert(rig.handler.calls == 2 && rig.handler.method == HttpMethod::post);
     assert(rig.handler.body == "ssid=home&password=x" && rig.server.served() == 2);
+}
+
+/// Answers with a page of bytes kept elsewhere, larger than the server's
+/// response buffer and with zero bytes in it.
+class AttachHandler final : public brick::core::network::IHttpHandler
+{
+public:
+    std::uint8_t page[700]{};
+
+    AttachHandler()
+    {
+        for (std::size_t index = 0; index < sizeof(page); ++index)
+            page[index] = static_cast<std::uint8_t>(index % 7);
+    }
+
+    void handle(const HttpRequest&, HttpResponse& response) override
+    {
+        response.start(200, "text/html").header("Content-Encoding", "gzip").attach(page, sizeof(page));
+    }
+};
+
+void test_http_server_sends_attached_bodies()
+{
+    FakeClock       clock;
+    RecordingLogger logger;
+    FakeTcpListener listener;
+    AttachHandler   handler;
+    char            request[256]{};
+    char            response[128]{};
+    HttpServer      server{ listener, clock, logger, handler, request, sizeof(request), response, sizeof(response) };
+    assert(server.start(80) == Status::ok);
+
+    FakeTcpSocket client;
+    client.response   = "GET / HTTP/1.1\r\n\r\n";
+    client.stay_open  = true;
+    client.send_limit = 50;  // the headers and the page over many update() calls
+    listener.incoming.push_back(&client);
+    for (int index = 0; index < 60; ++index)
+    {
+        clock.now += 1;
+        server.update();
+    }
+    const std::size_t body = client.sent.find("\r\n\r\n") + 4;
+    assert(starts_with(client.sent, "HTTP/1.1 200 OK\r\n") && contains(client.sent, "Content-Encoding: gzip\r\n"));
+    assert(client.sent.size() - body == sizeof(handler.page));
+    assert(std::memcmp(client.sent.data() + body, handler.page, sizeof(handler.page)) == 0);
+    assert(client.closes == 1 && !server.busy() && server.served() == 1);
 }
 
 void test_http_server_rejects_large_requests()
@@ -556,6 +633,7 @@ int main()
     test_http_form_value();
     test_http_response();
     test_http_server_answers_get_and_post();
+    test_http_server_sends_attached_bodies();
     test_http_server_rejects_large_requests();
     test_http_server_streams_large_bodies();
     test_http_server_body_sink_endings();

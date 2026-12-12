@@ -17,6 +17,14 @@ namespace
     constexpr char kStyle[] = "<style>body{font-family:sans-serif;margin:1em auto;max-width:28em;padding:0 1em}"
                               "input,select,button{display:block;width:100%;box-sizing:border-box;font-size:1em;"
                               "padding:.5em;margin:.3em 0 1em}</style>";
+
+    /// A name a phone looked up through the captive DNS: not an address, and
+    /// not one the phone resolves itself.
+    bool captive_name(const char* host)
+    {
+        interfaces::network::Ipv4Address address;
+        return host[0] != '\0' && std::strcmp(host, "localhost") != 0 && !parse_ipv4(host, address);
+    }
 }  // namespace
 
 WifiSetupPortal::WifiSetupPortal(WifiManager& wifi, WifiCredentialStore& store,
@@ -25,7 +33,7 @@ WifiSetupPortal::WifiSetupPortal(WifiManager& wifi, WifiCredentialStore& store,
                                  interfaces::network::ITcpListener&     listener,
                                  interfaces::network::IUdpSocket* dns_socket, interfaces::time::ITimeProvider& time,
                                  interfaces::logging::ILogger& logger)
-    : wifi_(wifi), store_(store), station_(station), access_point_(access_point), logger_(logger),
+    : wifi_(wifi), store_(store), station_(station), access_point_(access_point), time_(time), logger_(logger),
       http_(listener, time, logger, *this, request_.data(), request_.size(), response_.data(), response_.size())
 {
     if (dns_socket != nullptr)
@@ -35,52 +43,99 @@ WifiSetupPortal::WifiSetupPortal(WifiManager& wifi, WifiCredentialStore& store,
 Status WifiSetupPortal::start(const WifiSetupPortalConfig& config)
 {
     config_ = config;
-    action_ = Action::none;
-    return http_.start(config.http_port);
+    if (config_.path == nullptr || config_.path[0] != '/' || config_.path[std::strlen(config_.path) - 1] != '/')
+        return Status::invalid_argument;
+    action_  = Action::none;
+    started_ = false;
+    if (config.http_port != 0)
+        if (const Status status = http_.start(config.http_port); !is_ok(status))
+            return status;
+    started_ = true;
+    return Status::ok;
 }
 
 void WifiSetupPortal::stop()
 {
     http_.stop();
+    started_ = false;
     if (dns_)
         dns_->stop();
 }
 
 void WifiSetupPortal::update()
 {
-    if (!http_.running())
+    if (!running())
         return;
-    http_.update();
-    // The answer to the form goes out before the radio changes networks.
-    if (!http_.busy())
+    if (config_.http_port != 0)
+    {
+        http_.update();
+        // The answer to the form goes out before the radio changes networks.
+        if (!http_.busy())
+            run_action_();
+    }
+    else if (action_ != Action::none && time_.millis() - action_at_ >= kActionDelayMs)
         run_action_();
     follow_hotspot_();
     if (dns_)
         dns_->update();
 }
 
+bool WifiSetupPortal::serves(const HttpRequest& request) const
+{
+    if (!running())
+        return false;
+    if (local_path_(request.path) != nullptr && std::strcmp(config_.path, "/") != 0)
+        return true;
+    interfaces::network::IpInfo info;
+    if (access_point_.link_state() != LinkState::up || !is_ok(access_point_.ip_info(info)))
+        return false;
+    if (captive_name(request.host))
+        return true;
+    interfaces::network::Ipv4Address address;
+    return parse_ipv4(request.host, address) && address == info.address;
+}
+
 void WifiSetupPortal::handle(const HttpRequest& request, HttpResponse& response)
 {
     // A name that is not an address came through the captive DNS: a phone's
     // connectivity check or a page the user typed. Send it to the setup page.
-    interfaces::network::Ipv4Address address;
-    char                             url[32];
-    if (request.host[0] != '\0' && !parse_ipv4(request.host, address) && hotspot_url_(url, sizeof(url)))
+    char       url[48];
+    const bool hotspot = hotspot_url_(url, sizeof(url));
+    if (hotspot && captive_name(request.host))
     {
         response.redirect(url);
         return;
     }
-    if (std::strcmp(request.path, "/") == 0 && request.method == HttpMethod::get)
+    const char* path = local_path_(request.path);
+    if (path == nullptr)
+    {
+        if (hotspot)
+            response.redirect(url);
+        return;
+    }
+    if (std::strcmp(path, "/") == 0 && request.method == HttpMethod::get)
         page_(response);
-    else if (std::strcmp(request.path, "/scan") == 0 && request.method == HttpMethod::get)
+    else if (std::strcmp(path, "/scan") == 0 && request.method == HttpMethod::get)
     {
         (void)wifi_.request_scan();
-        response.redirect("/");
+        response.redirect(config_.path);
     }
-    else if (std::strcmp(request.path, "/connect") == 0 && request.method == HttpMethod::post)
+    else if (std::strcmp(path, "/connect") == 0 && request.method == HttpMethod::post)
         connect_(request, response);
-    else if (std::strcmp(request.path, "/forget") == 0 && request.method == HttpMethod::post)
-        forget_(response);
+    else if (std::strcmp(path, "/forget") == 0 && request.method == HttpMethod::post)
+        forget_(request, response);
+}
+
+const char* WifiSetupPortal::local_path_(const char* path) const
+{
+    // config_.path without its last '/': "/wifi" for "/wifi/", "" for "/".
+    const std::size_t length = std::strlen(config_.path) - 1;
+    if (std::strncmp(path, config_.path, length) != 0)
+        return nullptr;
+    const char* rest = path + length;
+    if (rest[0] == '\0')
+        return "/";
+    return rest[0] == '/' ? rest : nullptr;
 }
 
 void WifiSetupPortal::head_(HttpResponse& response)
@@ -96,16 +151,30 @@ void WifiSetupPortal::page_(HttpResponse& response)
 {
     head_(response);
     status_(response);
-    response.text("<form method=\"post\" action=\"/connect\"><label>Network<select name=\"ssid\">");
+    response.text("<form method=\"post\" action=\"").text(config_.path).text("connect\"><label>Network");
+    response.text("<select name=\"ssid\">");
     networks_(response);
     response.text("</select></label><label>Or a hidden network<input name=\"other\" maxlength=\"32\"></label>"
                   "<label>Password<input name=\"password\" type=\"password\" maxlength=\"63\"></label>"
-                  "<button>Connect</button></form><p><a href=\"/scan\">Scan again</a></p>");
-    if (const auto* network = store_.network(); network != nullptr)
-        response.text("<form method=\"post\" action=\"/forget\"><button>Forget ")
-            .escaped(network->ssid)
-            .text("</button></form>");
+                  "<button>Connect</button></form><p><a href=\"");
+    response.text(config_.path).text("scan\">Scan again</a></p>");
+    saved_(response);
     response.text("</body></html>");
+}
+
+void WifiSetupPortal::saved_(HttpResponse& response)
+{
+    if (store_.count() == 0)
+        return;
+    if (store_.capacity() > 1)
+        response.text("<p>Networks the device remembers, the last chosen first:</p>");
+    for (std::size_t index = 0; index < store_.count(); ++index)
+    {
+        const char* ssid = store_.networks()[index].ssid;
+        response.text("<form method=\"post\" action=\"").text(config_.path).text("forget\">");
+        response.text("<input type=\"hidden\" name=\"ssid\" value=\"").escaped(ssid).text("\">");
+        response.text("<button>Forget ").escaped(ssid).text("</button></form>");
+    }
 }
 
 void WifiSetupPortal::status_(HttpResponse& response)
@@ -180,25 +249,39 @@ void WifiSetupPortal::connect_(const HttpRequest& request, HttpResponse& respons
         return;
     }
     logger_.info(kTag, "Network %s set on the setup page", credentials.ssid);
-    action_ = Action::join;
+    action_    = Action::join;
+    action_at_ = time_.millis();
     response.text("<p>Joining <b>").escaped(credentials.ssid);
     response.text("</b>. The hotspot closes once the device is connected; this page is then at the device's "
-                  "address in that network (its screen shows it).</p><p><a href=\"/\">Status</a></p></body></html>");
+                  "address in that network (its screen shows it).</p><p><a href=\"");
+    response.text(config_.path).text("\">Status</a></p></body></html>");
 }
 
-void WifiSetupPortal::forget_(HttpResponse& response)
+void WifiSetupPortal::forget_(const HttpRequest& request, HttpResponse& response)
 {
-    const Status status = store_.forget();
+    // One network by name, or (no name) all of them.
+    char ssid[interfaces::network::kWifiSsidMaxLength + 1];
+    (void)http_form_value(request.body, "ssid", ssid, sizeof(ssid));
+    const Status status = ssid[0] != '\0' ? store_.forget(ssid) : store_.forget();
     head_(response);
     if (!is_ok(status))
     {
-        response.text("<p>Not forgotten: ").text(to_string(status)).text(".</p></body></html>");
+        response.text("<p>Not forgotten: ").text(to_string(status)).text(".</p><p><a href=\"");
+        response.text(config_.path).text("\">Back</a></p></body></html>");
         return;
     }
-    logger_.info(kTag, "Network forgotten on the setup page");
-    action_ = Action::forget;
-    response.text("<p>Network forgotten. The device leaves it and opens its hotspot again; join the hotspot "
-                  "to set up a network.</p></body></html>");
+    logger_.info(kTag, "Network %s forgotten on the setup page", ssid[0] != '\0' ? ssid : "(all)");
+    action_    = Action::forget;
+    action_at_ = time_.millis();
+    if (store_.count() > 0)
+        response
+            .text("<p>Network forgotten. The device joins another network it remembers, or opens its "
+                  "hotspot while none is in range.</p><p><a href=\"")
+            .text(config_.path)
+            .text("\">Back</a></p></body></html>");
+    else
+        response.text("<p>Network forgotten. The device leaves it and opens its hotspot again; join the hotspot "
+                      "to set up a network.</p></body></html>");
 }
 
 Status WifiSetupPortal::forget_network()
@@ -216,8 +299,8 @@ void WifiSetupPortal::run_action_()
     action_             = Action::none;
     if (action == Action::none)
         return;
-    const auto*  network = action == Action::join ? store_.network() : nullptr;
-    const Status status  = wifi_.set_networks(network, network == nullptr ? 0 : 1);
+    // The store's networks moved: the manager takes them again.
+    const Status status = wifi_.set_networks(store_.networks(), store_.count());
     if (!is_ok(status))
         logger_.error(kTag, "Changing the network failed: %s", to_string(status));
 }
@@ -247,7 +330,7 @@ bool WifiSetupPortal::hotspot_url_(char* text, std::size_t capacity) const
         || !is_ok(format_ipv4(info.address, address, sizeof(address))))
         return false;
     HttpResponse url(text, capacity);
-    url.text("http://").text(address).text("/");
+    url.text("http://").text(address).text(config_.path);
     return !url.truncated();
 }
 

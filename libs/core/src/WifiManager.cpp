@@ -53,9 +53,10 @@ void WifiManager::stop()
     if (const Status status = station_.disconnect(); !is_ok(status))
         logger_.error(kTag, "Leaving the network failed: %s", to_string(status));
     close_fallback_();
-    state_          = WifiManagerState::stopped;
-    current_        = kNoWifiNetwork;
-    scan_requested_ = false;
+    keep_access_point_ = false;
+    state_             = WifiManagerState::stopped;
+    current_           = kNoWifiNetwork;
+    scan_requested_    = false;
 }
 
 Status WifiManager::set_networks(const interfaces::network::WifiCredentials* networks, std::size_t count)
@@ -201,7 +202,22 @@ void WifiManager::on_connected_()
     last_failure_    = WifiFailure::none;
     last_failed_     = kNoWifiNetwork;
     logger_.info(kTag, "Connected to %s", config_.networks[current_].ssid);
-    close_fallback_();
+    if (!keep_access_point_)
+        close_fallback_();
+}
+
+Status WifiManager::keep_access_point(bool keep)
+{
+    if (state_ == WifiManagerState::stopped)
+        return Status::not_ready;
+    if (config_.fallback_access_point == nullptr || access_point_ == nullptr)
+        return Status::not_supported;
+    keep_access_point_ = keep;
+    if (keep)
+        open_fallback_();
+    else if (state_ == WifiManagerState::connected)
+        close_fallback_();
+    return access_point_active_ || !keep ? Status::ok : Status::error;
 }
 
 void WifiManager::update_connected_()

@@ -127,6 +127,18 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   LEDC, 5 kHz) zamiast samego włączenia przez sterownik wyświetlacza. Flaga
   `backlight` jest włączona w `Panel480DefaultFeatures`; własne `Features`
   projektu bez tej flagi działają jak dotąd.
+- Wi-Fi: `WifiCredentialStore` pamięta kilka sieci (pojemność 1–5 w
+  konstruktorze, ostatnio wybrana pierwsza, przy komplecie wypada wybrana
+  najdawniej, `forget(ssid)` usuwa jedną). Każdy rekord ma własną sumę
+  kontrolną; przy pojemności 1 (domyślnej) układ w pamięci jest taki jak
+  dotąd, a sieć zapisaną wcześniej odczytuje też magazyn kilku sieci.
+  `WifiSetupPortal` wypisuje zapamiętane sieci z przyciskiem „Forget” przy
+  każdej i przekazuje menedżerowi wszystkie; może też działać bez własnego
+  serwera (`http_port` 0), w serwerze aplikacji pod swoją ścieżką (np.
+  `/wifi/`), gdzie `serves()` mówi, które zapytania są jego (strony pod tą
+  ścieżką, a przy otwartym hotspocie wszystko o adres hotspotu albo o nazwę
+  z DNS-u portalu). `WifiManager::keep_access_point()` otwiera hotspot na
+  żądanie i trzyma go także po połączeniu, np. żeby dodać sieć z telefonu.
 
 ### Changed
 
@@ -153,6 +165,10 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   wprost gubi wtedy dane i obraz przesuwa się w bok. Dlatego profil płytki
   480×480 z dwoma buforami ma teraz bufory bounce (10 linii, ok. 6–7% CPU),
   a bez nich sterownik kopiuje procesorem.
+- ESP32: `EspNvsStorage` mieści blob do 1 KB (`kMaxSize`, kopia w RAM-ie
+  tej wielkości); domyślny rozmiar zostaje 256 B (`kDefaultSize`), a blob
+  zapisany dłuższy przez inny program jest czytany zamiast traktowany jako
+  pusty.
 
 ## [0.3.0] - 2026-12-06
 

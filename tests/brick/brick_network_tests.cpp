@@ -210,6 +210,44 @@ void test_wifi_manager_retries_and_opens_hotspot()
     assert(!rig.manager.access_point_active() && rig.hotspot.stops == 1);
 }
 
+void test_wifi_manager_keeps_hotspot_on_request()
+{
+    ManagerRig            rig;
+    const WifiCredentials known[] = { { "home", "password1" } };
+    rig.station.visible           = { FakeWifiStation::network("home", -60) };
+    WifiManagerConfig config;
+    config.networks      = known;
+    config.network_count = 1;
+    assert(rig.manager.keep_access_point(true) == Status::not_ready);
+    assert(rig.manager.start(config) == Status::ok);
+    assert(rig.manager.keep_access_point(true) == Status::not_supported);  // no hotspot configured
+
+    const WifiAccessPointConfig hotspot{ "BRICK-SETUP", "brick-setup" };
+    config.fallback_access_point = &hotspot;
+    assert(rig.manager.start(config) == Status::ok);
+    rig.advance(10);
+    rig.station.join();
+    rig.advance(10);
+    assert(rig.manager.state() == WifiManagerState::connected && !rig.manager.access_point_active());
+
+    // Opened while connected, e.g. to add a network from a phone: it stays.
+    assert(rig.manager.keep_access_point(true) == Status::ok);
+    assert(rig.manager.access_point_active() && rig.manager.access_point_kept() && rig.hotspot.starts == 1);
+    rig.station.reject(WifiFailure::connection_lost);
+    rig.advance(10);
+    rig.advance(config.retry_delay_ms);
+    rig.advance(10);
+    rig.station.join();
+    rig.advance(10);
+    assert(rig.manager.state() == WifiManagerState::connected && rig.manager.access_point_active());
+
+    // Let go: closed at once while connected.
+    assert(rig.manager.keep_access_point(false) == Status::ok);
+    assert(!rig.manager.access_point_active() && !rig.manager.access_point_kept() && rig.hotspot.stops == 1);
+    rig.manager.stop();
+    assert(!rig.manager.access_point_kept());
+}
+
 void test_wifi_manager_rejoins_after_loss()
 {
     ManagerRig            rig;
@@ -386,6 +424,7 @@ int main()
     test_wifi_scan_list();
     test_wifi_manager_joins_strongest_known_network();
     test_wifi_manager_retries_and_opens_hotspot();
+    test_wifi_manager_keeps_hotspot_on_request();
     test_wifi_manager_rejoins_after_loss();
     test_wifi_manager_rejects_bad_config();
     test_network_selector();

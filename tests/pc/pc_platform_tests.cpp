@@ -7,12 +7,14 @@
 
 #include "brick/boards/pc/SimulatorBoard.h"
 #include "brick/core/memory/MemoryBlock.h"
+#include "brick/core/storage/DocumentStore.h"
 #include "brick/core/storage/StorageWriteVerify.h"
 #include "brick/platform/pc/PcFileAssetSource.h"
 #include "brick/platform/pc/PcFileSystem.h"
 #include "brick/platform/pc/PcFrameBufferDisplay.h"
 #include "brick/platform/pc/PcInput.h"
 #include "brick/platform/pc/PcMemory.h"
+#include "brick/platform/pc/PcPeripherals.h"
 #include "brick/platform/pc/PcSerialPort.h"
 #include "brick/platform/pc/PcTime.h"
 #include "brick/platform/pc/Simulator.h"
@@ -152,6 +154,34 @@ void test_file_system()
     fs.unmount();
     assert(!fs.mounted() && !fs.probe("/sdcard/data.bin"));
     std::filesystem::remove_all(root);
+}
+
+void test_byte_storage_file()
+{
+    // The simulator's EEPROM in a file (--eeprom): a document written in one
+    // run is read in the next.
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "brick_pc_eeprom_test.bin";
+    std::filesystem::remove(path);
+    {
+        brick::platform::pc::PcByteStorage eeprom(4096, path.string());
+        assert(std::filesystem::file_size(path) == 4096);
+        brick::core::storage::DocumentStore store(eeprom, 256, 512);
+        assert(store.write("{\"tiles\": []}", 13) == Status::ok);
+    }
+    {
+        brick::platform::pc::PcByteStorage  eeprom(4096, path.string());
+        brick::core::storage::DocumentStore store(eeprom, 256, 512);
+        char                                text[512];
+        std::size_t                         size = 0;
+        assert(store.read(text, sizeof(text), size) == Status::ok && size == 13);
+        assert(std::memcmp(text, "{\"tiles\": []}", 13) == 0);
+        std::uint8_t blank = 0;
+        assert(eeprom.read(4095, &blank, 1) == Status::ok && blank == 0xFF);
+    }
+    // Without a file the bytes live in memory only.
+    brick::platform::pc::PcByteStorage memory(16);
+    assert(memory.path().empty() && memory.write(0, "x", 1) == Status::ok);
+    std::filesystem::remove(path);
 }
 
 void test_serial_port()
@@ -294,6 +324,7 @@ int main()
     test_frame_buffer_display();
     test_touch_and_button();
     test_file_system();
+    test_byte_storage_file();
     test_serial_port();
     test_file_asset_source();
     test_memory_and_time();

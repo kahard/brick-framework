@@ -27,6 +27,7 @@ add_library(brick_core STATIC
     libs/core/src/BeepSequence.cpp
     libs/core/src/BmpDecoder.cpp
     libs/core/src/CaptiveDns.cpp
+    libs/core/src/DocumentStore.cpp
     libs/core/src/DragSlider.cpp
     libs/core/src/HttpProbe.cpp
     libs/core/src/HttpServer.cpp
@@ -191,6 +192,11 @@ if(BRICK_BUILD_TESTS)
   target_compile_options(brick_mqtt_tests PRIVATE -Wall -Wextra -Werror)
   target_link_libraries(brick_mqtt_tests PRIVATE BRICK::Core BRICK::Mocks)
   add_test(NAME brick_mqtt_tests COMMAND brick_mqtt_tests)
+  add_executable(brick_storage_tests tests/brick/brick_storage_tests.cpp)
+  target_compile_features(brick_storage_tests PRIVATE cxx_std_17)
+  target_compile_options(brick_storage_tests PRIVATE -Wall -Wextra -Werror)
+  target_link_libraries(brick_storage_tests PRIVATE BRICK::Core)
+  add_test(NAME brick_storage_tests COMMAND brick_storage_tests)
   add_executable(brick_network_tests tests/brick/brick_network_tests.cpp)
   target_compile_features(brick_network_tests PRIVATE cxx_std_17)
   target_compile_options(brick_network_tests PRIVATE -Wall -Wextra -Werror)

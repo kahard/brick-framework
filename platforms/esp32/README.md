@@ -11,6 +11,13 @@ through the ESP32-C6 co-processor with `esp_wifi_remote` + `esp_hosted`),
 Ethernet on the internal EMAC (`EspEthernet`), a non-blocking DNS resolver and
 TCP socket. See [docs/network.md](../../docs/network.md).
 
+Settings and documents kept without a card: `EspNvsStorage` (a small NVS
+blob, e.g. the Wi-Fi network) and `EspPartitionStorage`, an `IByteStorage`
+over a data partition of the flash named in `partitions.csv`. It rewrites
+each 4 KB sector a write touches, so it behaves like an EEPROM; with
+`DocumentStore` (copies aligned to `kSectorBytes`) a document survives a
+power cut during a write.
+
 The ESP32-S3 RGB display (`St7701sRgbDisplay`) with two or three frame
 buffers and bounce buffers copies into them with a GDMA memory-to-memory
 channel:

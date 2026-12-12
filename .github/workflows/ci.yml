@@ -33,6 +33,7 @@ jobs:
           python-version: "3.12"
       - run: make setup
       - run: .venv/bin/python tools/assets/test_brick_ui_assets.py
+      - run: .venv/bin/python tools/firmware/test_brick_firmware_image.py
 
   rules:
     runs-on: ubuntu-latest

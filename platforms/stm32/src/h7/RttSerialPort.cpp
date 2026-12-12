@@ -36,6 +36,14 @@ Status RttSerialPort::begin()
     return Status::ok;
 }
 
+void RttSerialPort::end()
+{
+    __DSB();
+    std::memset(control_.id, 0, sizeof(control_.id));
+    __DSB();
+    started_ = false;
+}
+
 std::size_t RttSerialPort::read(std::uint8_t* buffer, std::size_t capacity)
 {
     (void)buffer;

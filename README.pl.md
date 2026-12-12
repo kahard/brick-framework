@@ -28,15 +28,16 @@ English version: [README.md](README.md).
 | Wyświetlacz | `IDisplayDevice`, `IFrameBufferDisplay`, `IBacklight`, bufory pikseli | `Screen` (wypełnianie, tekst, kanwy), profile kolorów RGB565, kopie między buforami ramki, assety (`AssetBundle`, `AssetRepository`, `AssetStreamer`, BMP), adaptery LVGL 9 (PARTIAL, DIRECT, FULL, bez rwania: RAM + flip); własne GUI Lico (`brick::ui`) w budowie: `Canvas` (wygładzone zaokrąglone kształty, cienie, gradienty z ditheringiem, przyciemnianie, barwione ikony, tekst UTF-8), drzewo widżetów z odświeżaniem zmienionych prostokątów, układy (kotwice, wiersze i kolumny z zawijaniem, rozmiar według treści i wypełniający), dotyk, widżety (przyciski, kontenery-przyciski, suwaki, przełączniki, wybory, listy, przyciemnienie, poziomy), trzy motywy przełączane w czasie pracy, animacje i przejścia ekranów, wyjścia na wyświetlacze pasami i z buforami ramki oraz `brick_ui_assets.py` (czcionki, ikony SVG/PNG, obrazy) |
 | Wejścia | `ITouchscreen`, `IButton` | `TouchMapper` (kalibracja, obrót), `DragSlider` |
 | Dźwięk | `IPcmOutput`, `IAudioOutput`, `IAudioPlayer`, `IBuzzer` | strumień PCM (`ToneSource`, `WavSource`, `PcmPlayer`), dekodowanie WAV, `BeepSequence` |
-| Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji, `NorFlashCatalog` (producent, model i rozmiar z ID JEDEC), `DocumentStore` (dokument w dwóch sprawdzanych kopiach w EEPROM albo flashu, odporny na zanik zasilania) |
+| Pamięć trwała | `IFileSystem`, `IRemovableFileSystem`, `IFile`, `IByteStorage`, `INorFlash`, `IInternalFlash` | `StorageWriteVerify`, uchwyty plików bez alokacji, `NorFlashCatalog` (producent, model i rozmiar z ID JEDEC), `DocumentStore` (dokument w dwóch sprawdzanych kopiach w EEPROM albo flashu, odporny na zanik zasilania) |
 | Sieć | `INetworkInterface`, `IWifiStation`, `IWifiAccessPoint`, `IDnsResolver`, `ITcpSocket`, `ITcpListener`, `IUdpSocket` | `WifiManager` (najsilniejsza znana sieć, ponawianie, hotspot zapasowy), `NetworkSelector` (Ethernet przed Wi-Fi), `HttpProbe`, `HttpServer` (także duże treści zapytań), `MqttClient` (MQTT 3.1.1: QoS 0/1, wiadomości zachowane, ostatnia wola, ponowne łączenie; bez sterty), strona konfiguracji Wi-Fi (`WifiSetupPortal`, `CaptiveDns`, `WifiCredentialStore`) |
 | Koprocesor Wi-Fi | powyższe interfejsy sieciowe, `ISerialPort` | `SerialPacketLink` (SLIP, CRC-16, selektywne powtarzanie), `RemoteNetworkHost` / `RemoteNetworkDevice`: mikrokontroler bez radia używa ESP32 na UART-cie jako swojej sieci |
 | Formaty danych | | `JsonReader` (JSON token po tokenie: bez sterty, bez rekurencji, liczby stałoprzecinkowe) |
-| System | `IFirmwareUpdate`, `IMemoryProvider`, `ILogger`, `IClock`, `ITimeProvider` | aktualizacja programu koprocesora przez łącze, `MemoryBlock`, `SerialLogger`, `NullLogger`, `PeriodicTimer`, `Timer` |
+| System | `IFirmwareUpdate`, `IMemoryProvider`, `ILogger`, `IClock`, `ITimeProvider` | aktualizacja programu koprocesora przez łącze, aktualizacja programu przez bootloader (`NorFirmwareUpdate`, `FirmwareInstaller`: obrazy z SHA-256 we flashu NOR, starty próbne i powrót do poprzedniego programu, odporne na zanik zasilania; `brick_firmware_image.py`), `MemoryBlock`, `SerialLogger`, `NullLogger`, `PeriodicTimer`, `Timer` |
 
 Przewodniki (po angielsku): [sieć](docs/network.md), [dźwięk](docs/audio.md),
 [symulator PC](docs/pc-simulator.md),
-[architektura aplikacji](docs/application-architecture.md).
+[architektura aplikacji](docs/application-architecture.md),
+[aktualizacja programu](docs/firmware-update.md).
 
 ## Platformy
 
@@ -45,7 +46,7 @@ Przewodniki (po angielsku): [sieć](docs/network.md), [dźwięk](docs/audio.md),
 | ESP32 | `platforms/esp32`, `brick::platform::esp32` | ESP32, ESP32-S3, ESP32-P4, ESP32-S2 | ESP-IDF 5 (PlatformIO, pioarduino) | MIPI DSI z kopiami i obrotem przez PPA (P4), ST7701S RGB (S3), ILI9341 SPI; dotyk GT911, GSL3680, XPT2046; karta SD przez SPI i SDMMC, NVS, assety w partycjach flasha; I2S z ES8311 albo wzmacniaczem I2S, DAC, dźwięk PWM; Wi-Fi (na P4 przez ESP32-C6), Ethernet, DNS, TCP, UDP; UART; aktualizacja programu z powrotem do poprzedniego (`EspFirmwareUpdate`) |
 | ESP8266 | `platforms/esp8266`, `brick::platform::esp8266` | ESP-12F | Arduino | ST7789 przez TFT_eSPI, przycisk GPIO, Wi-Fi (stacja i hotspot), DNS, TCP i UDP na surowym API lwIP, pamięć w EEPROM, logger szeregowy |
 | STM32F1 | `platforms/stm32` (`f1/`), `brick::platform::stm32::f1` | STM32F105 | STM32Cube HAL | równoległy wyświetlacz SSD1963, dotyk rezystancyjny i FT5x06, magistrale I2C i SPI, EEPROM I2C, flash SPI NOR, buzzer, podświetlenie PWM, UART, host USB pamięci masowej z FatFs |
-| STM32H7 | `platforms/stm32` (`h7/`), `brick::platform::stm32::h7` | STM32H743 | STM32Cube HAL | zegar, MPU i cache; SDRAM na FMC; panel RGB na LTDC z maksymalnie trzema buforami ramki; dotyk FT6x36 / GT911; sprzętowe dekodowanie JPEG z DMA2D; UART na DMA do 12,5 Mbaud; podświetlenie i buzzer PWM; EEPROM I2C, flash SPI NOR; host USB pamięci masowej z FatFs; log przez SEGGER RTT |
+| STM32H7 | `platforms/stm32` (`h7/`), `brick::platform::stm32::h7` | STM32H743 | STM32Cube HAL | zegar, MPU i cache; SDRAM na FMC; panel RGB na LTDC z maksymalnie trzema buforami ramki; dotyk FT6x36 / GT911; sprzętowe dekodowanie JPEG z DMA2D; UART na DMA do 12,5 Mbaud; podświetlenie i buzzer PWM; EEPROM I2C, flash SPI NOR; host USB pamięci masowej z FatFs; log przez SEGGER RTT; zapis wewnętrznego flasha, start programu z bootloadera, watchdog |
 | PC | `platforms/pc`, `brick::platform::pc` | Windows, Linux | CMake, SDL2 (opcjonalnie) | symulator: ekran w oknie albo w przeglądarce, dotyk i przycisk, katalog jako karta SD, gniazda sieciowe, symulowane Wi-Fi, buzzer, EEPROM, flash NOR, testy dymne bez okna |
 
 Szczegóły: [ESP32](platforms/esp32/README.md), [ESP8266](platforms/esp8266/README.md),
@@ -87,7 +88,7 @@ brick-framework/
 ├── platforms/        esp32, esp8266, stm32 (f1, h7), pc
 ├── boards/           pakiety płytek (BRICK::Boards)
 ├── tests/            testy na PC: brick/ (core), pc/ (platforma PC)
-├── tools/            generator assetów (tools/assets), formatowanie
+├── tools/            generator assetów (tools/assets), obrazy programu (tools/firmware), formatowanie
 ├── cmake/            BrickSimulator.cmake: brick_add_simulator()
 ├── docs/             przewodniki i zasady
 └── examples/         odnośnik do brick-test-apps
@@ -164,6 +165,7 @@ Zobacz też [CONTRIBUTING.md](CONTRIBUTING.md).
 | [docs/embedded-coding-rules.md](docs/embedded-coding-rules.md) | zasady kodu na mikrokontroler i ich powody |
 | [docs/network.md](docs/network.md) | interfejsy sieciowe, menedżer Wi-Fi, strona konfiguracji, platformy, ograniczenia |
 | [docs/audio.md](docs/audio.md) | odtwarzanie strumienia PCM, wyjścia na poszczególnych płytkach |
+| [docs/firmware-update.md](docs/firmware-update.md) | aktualizacja programu przez bootloader: obraz, rekord, instalacja, powrót |
 | [docs/architecture-pl.md](docs/architecture-pl.md), [docs/display-architecture-pl.md](docs/display-architecture-pl.md) | pierwotne notatki projektowe (po polsku) |
 | [tools/assets/README.md](tools/assets/README.md) | generowanie assetów obrazów i fontów |
 | [platforms/stm32/README.md](platforms/stm32/README.md) | sterowniki STM32F1 i STM32H7, kolejność startu |

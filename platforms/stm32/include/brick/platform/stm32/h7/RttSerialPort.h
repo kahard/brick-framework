@@ -22,7 +22,11 @@ class RttSerialPort final : public brick::interfaces::communication::ISerialPort
 public:
     static constexpr std::size_t kBufferBytes = 2048;
 
-    Status      begin() override;
+    Status begin() override;
+    /// Hides the control block from a debugger searching memory (its ID
+    /// cleared), e.g. before a bootloader starts the program, whose own
+    /// block the debugger must find instead.
+    void        end();
     std::size_t read(std::uint8_t* buffer, std::size_t capacity) override;
     std::size_t write(const std::uint8_t* data, std::size_t length) override;
 

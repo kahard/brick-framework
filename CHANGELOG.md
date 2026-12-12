@@ -144,6 +144,31 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   na ekranie bufor `shown`: następne `flush()` rysuje cały ekran w innym
   buforze, po synchronizacji pionowej, a pozostałe bufory nadrabiają całość
   w swojej kolejce.
+- aktualizacja programu przez bootloader (`docs/firmware-update.md`), na
+  razie STM32H7: program odbiera obraz (`.bfw`, nagłówek 256 B, do czterech
+  obszarów, SHA-256) do gniazda w zewnętrznym NOR-ze (`NorFirmwareUpdate`,
+  `IFirmwareUpdate`), a mały bootloader w pierwszym sektorze
+  (`FirmwareInstaller`) przy następnym starcie robi kopię obecnego programu
+  w drugim gnieździe, wgrywa nowy i sprawdza go. Nowy program działa na
+  próbę: trzy starty z watchdogiem (`start_watchdog()`), a bez `confirm()`
+  bootloader przywraca poprzedni. Stan aktualizacji jest zapisany w dwóch
+  kopiach, więc zanik zasilania w dowolnym kroku (odbiór, kopia, wgrywanie,
+  powrót) kończy się dobrym programem, co sprawdzają testy na PC. Program
+  wgrany programatorem w czasie próby kończy próbę. Nowe części:
+  `IInternalFlash`, `Sha256`, `FirmwareImageHeader` / `FirmwareLayout`,
+  `UpdateRecordStore`, na STM32H7 `Stm32InternalFlash` i `ProgramStart.h`
+  (`program_present()`, `start_program()`, watchdog), obraz z pliku ELF
+  robi `tools/firmware/brick_firmware_image.py`; `RttSerialPort::end()`
+  chowa blok RTT przed debuggerem, zanim bootloader uruchomi program.
+  Na ST-1656 (STM32H743, 2 MB): bootloader 26 KB, start programu bez
+  aktualizacji bez opóźnienia, obraz panelu kafelków 475 KB wysłany przez
+  Wi-Fi i zapisany w NOR-ze w 2,2–4,0 s (ok. 120 KB/s; do 6,8 s przy słabym
+  Wi-Fi komputera), wgranie przez bootloader 5,4 s, panel wraca po
+  14–16 s, cała aktualizacja ok. 22 s. Sprawdzone na płytce: program, który
+  się nie potwierdza, po trzech startach przerwanych przez watchdog (co
+  ok. 33 s) bootloader zastępuje poprzednim (2 min 12 s od wysłania); po
+  resecie w trakcie wgrywania bootloader wgrywa program od nowa; program
+  wgrany programatorem w czasie próby kończy próbę.
 
 ### Changed
 
@@ -174,6 +199,12 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   tej wielkości); domyślny rozmiar zostaje 256 B (`kDefaultSize`), a blob
   zapisany dłuższy przez inny program jest czytany zamiast traktowany jako
   pusty.
+- STM32H7: `SpiNorFlash` po skasowaniu sektora czyta go z powrotem i kasuje
+  jeszcze raz (do trzech razy), gdy nie jest pusty. FM25Q64 na ST-1656 co
+  jakiś czas ignoruje polecenie kasowania (3 na ok. 117 przy zapisie obrazu
+  programu): kasowanie kończy się od razu, stare dane zostają, a zapisane na
+  nie bajty wychodzą błędne. Odczyt sektora 4 KB do sprawdzenia trwa poniżej
+  1 ms.
 
 ## [0.3.0] - 2026-12-06
 

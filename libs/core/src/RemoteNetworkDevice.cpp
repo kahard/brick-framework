@@ -12,15 +12,16 @@ namespace
     using remote::PacketReader;
     using remote::PacketWriter;
 
-    constexpr char          kTag[]            = "remote_net";
-    constexpr std::size_t   kHeadBytes        = 16;
-    constexpr std::size_t   kControlReserve   = 4;  // packets kept for messages other than data
-    constexpr std::uint32_t kStateCheckMs     = 50;
-    constexpr std::uint32_t kSentReportBytes  = remote::kDeviceSendBytes / 4U;
-    constexpr std::size_t   kMaxCredentialLen = 64;
-    constexpr std::size_t   kMaxHostName      = 256;
-    constexpr std::uint32_t kClosingTimeoutMs = 5000;  // a peer that takes nothing more
-    constexpr std::uint32_t kRestartDelayMs   = 200;   // what was to be sent goes out first
+    constexpr char          kTag[]             = "remote_net";
+    constexpr std::size_t   kHeadBytes         = 16;
+    constexpr std::size_t   kControlReserve    = 4;  // packets kept for messages other than data
+    constexpr std::uint32_t kStateCheckMs      = 50;
+    constexpr std::uint32_t kSentReportBytes   = remote::kDeviceSendBytes / 4U;
+    constexpr std::size_t   kMaxCredentialLen  = 64;
+    constexpr std::size_t   kMaxHostName       = 256;
+    constexpr std::uint32_t kClosingTimeoutMs  = 5000;  // a peer that takes nothing more
+    constexpr std::uint32_t kRestartDelayMs    = 200;   // what was to be sent goes out first
+    constexpr std::uint32_t kResetDisconnectMs = 200;   // the closes of the connections go out first
 
     bool update_runs(remote::UpdatePhase phase)
     {
@@ -60,6 +61,8 @@ Status RemoteNetworkDevice::begin()
 void RemoteNetworkDevice::poll()
 {
     link_.poll();
+    if (disconnect_due_ && config_.link.time->millis() - disconnect_from_ >= kResetDisconnectMs)
+        finish_reset_();
     if (link_.connected())
     {
         service_state_();
@@ -234,16 +237,19 @@ void RemoteNetworkDevice::note_(const char* format, unsigned value) const
 
 void RemoteNetworkDevice::on_link_reset()
 {
-    // The host started over: nothing it opened before is wanted any more.
+    // The host started over: nothing it opened before is wanted any more. The
+    // Wi-Fi goes down a moment later (finish_reset_()): a close is a segment
+    // (a reset one, sent once, when data was left unread), and one sent just
+    // before the Wi-Fi goes down is lost. The peer would then keep a
+    // connection open that nobody is at the end of.
     for (std::size_t index = 0; index < remote::kTcpSlots; ++index)
         close_slot_(index);
     config_.listener->close();
     config_.udp->close();
     config_.dns->cancel();
-    if (config_.station->link_state() != brick::interfaces::network::LinkState::down)
-        (void)config_.station->disconnect();
-    if (config_.access_point->link_state() != brick::interfaces::network::LinkState::down)
-        (void)config_.access_point->stop();
+    disconnect_due_ = config_.station->link_state() != brick::interfaces::network::LinkState::down
+                      || config_.access_point->link_state() != brick::interfaces::network::LinkState::down;
+    disconnect_from_ = config_.link.time->millis();
     if (update_runs(update_phase_))
         config_.update->abort();  // the host that sent it is gone
     update_phase_    = remote::UpdatePhase::idle;
@@ -297,6 +303,7 @@ void RemoteNetworkDevice::on_packet(std::uint8_t type, const std::uint8_t* paylo
 
 void RemoteNetworkDevice::handle_station_(Message message, PacketReader& reader)
 {
+    finish_reset_();  // the host's own requests come after what its start asked for
     if (message == Message::wifi_scan)
     {
         scan_status_ = config_.station->start_scan();
@@ -329,6 +336,7 @@ void RemoteNetworkDevice::handle_station_(Message message, PacketReader& reader)
 
 void RemoteNetworkDevice::handle_access_point_(Message message, PacketReader& reader)
 {
+    finish_reset_();
     ap_request_ = reader.u8();
     state_due_  = true;
     if (message == Message::ap_stop)
@@ -528,6 +536,17 @@ void RemoteNetworkDevice::close_slot_(std::size_t index)
     slot.status_due   = false;
     slot.closed_due   = false;
     slot.accepted_due = false;
+}
+
+void RemoteNetworkDevice::finish_reset_()
+{
+    if (!disconnect_due_)
+        return;
+    disconnect_due_ = false;
+    if (config_.station->link_state() != brick::interfaces::network::LinkState::down)
+        (void)config_.station->disconnect();
+    if (config_.access_point->link_state() != brick::interfaces::network::LinkState::down)
+        (void)config_.access_point->stop();
 }
 
 void RemoteNetworkDevice::service_tcp_()
@@ -741,6 +760,8 @@ void RemoteNetworkDevice::service_scan_()
 
 void RemoteNetworkDevice::service_state_()
 {
+    if (disconnect_due_)
+        return;  // the Wi-Fi is still what the host before asked for
     const std::uint32_t now = config_.link.time->millis();
     if (!state_due_ && now - state_checked_at_ < kStateCheckMs)
         return;

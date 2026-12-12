@@ -89,6 +89,7 @@ private:
     void  handle_other_(remote::Message message, remote::PacketReader& reader);
     Slot* slot_(remote::PacketReader& reader, bool client_only, std::size_t& index);
     void  close_slot_(std::size_t index);
+    void  finish_reset_();
 
     void service_tcp_();
     void service_slot_(std::size_t index);
@@ -140,6 +141,10 @@ private:
     bool                description_due_ = false;
     bool                restart_due_     = false;
     std::uint32_t       restart_from_    = 0;
+    // After the host started over: the Wi-Fi goes down once the closes of its
+    // connections have left.
+    bool          disconnect_due_  = false;
+    std::uint32_t disconnect_from_ = 0;
     /// A connection is read this many packets at a time: one call of the
     /// socket for all of them.
     static constexpr std::size_t kReadPackets = 4;

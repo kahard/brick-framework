@@ -205,6 +205,13 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   programu): kasowanie kończy się od razu, stare dane zostają, a zapisane na
   nie bajty wychodzą błędne. Odczyt sektora 4 KB do sprawdzenia trwa poniżej
   1 ms.
+- zdalna sieć (`RemoteNetworkDevice`): gdy host zaczyna od nowa (np. STM32
+  po restarcie albo aktualizacji programu), koprocesor zamyka jego
+  połączenia od razu, a Wi-Fi i hotspot wyłącza dopiero po 200 ms; do tego
+  czasu nie zgłasza hostowi stanu. Wcześniej wyłączał Wi-Fi zaraz po
+  zamknięciu i pakiet zamykający (przy nieodczytanych danych RST, wysyłany
+  tylko raz) przepadał. Serwer kamer trzymał wtedy połączenie panelu, który
+  już nie słuchał, i dalej odtwarzał dla niego źródło.
 
 ## [0.3.0] - 2026-12-06
 

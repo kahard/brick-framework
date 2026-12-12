@@ -426,6 +426,66 @@ void test_device_restart()
     assert(bench.listener.listening && bench.listener.port == 80);  // listening again
 }
 
+/// The host starts over (its program restarted): the device closes the
+/// connections at once and takes the Wi-Fi down a moment later, so that the
+/// closes reach the peers. The new host never sees the Wi-Fi of the old one.
+void test_host_restart()
+{
+    Bench bench;
+    bench.start();
+    brick::interfaces::network::WifiCredentials credentials;
+    credentials.ssid     = "LAB";
+    credentials.password = "password1";
+    assert(bench.host.station().connect(credentials) == Status::ok);
+    bench.run(10);
+    bench.station.join();
+    bench.run(100);
+    assert(bench.host.station().link_state() == LinkState::up);
+    bench.client0.stay_open = true;
+    auto& socket            = bench.host.socket(0);
+    assert(socket.connect({ { { 10, 0, 0, 7 } }, 8080 }) == Status::ok);
+    bench.run(10);
+    assert(socket.poll_connect() == Status::ok);
+    const int closes = bench.client0.closes;
+
+    RemoteNetworkHost restarted(bench.host_config());
+    assert(restarted.begin() == Status::ok);
+    int rounds = 0;
+    while (bench.client0.closes == closes && rounds < 50)
+    {
+        ++bench.clock.now;
+        bench.device.poll();
+        restarted.poll();
+        ++rounds;
+    }
+    assert(bench.client0.closes > closes);  // closed at once
+    assert(bench.station.disconnects == 0 && bench.station.link_state() == LinkState::up);
+    const auto reset_at = bench.clock.now;
+    while (!restarted.device_ready() && rounds < 1000)
+    {
+        ++bench.clock.now;
+        bench.device.poll();
+        restarted.poll();
+        assert(restarted.station().link_state() != LinkState::up);
+        ++rounds;
+    }
+    assert(restarted.device_ready());
+    assert(bench.clock.now - reset_at >= 200);
+    assert(bench.station.disconnects == 1);
+    assert(restarted.station().link_state() == LinkState::down);
+
+    // The new host's own request is carried out as before.
+    assert(restarted.station().connect(credentials) == Status::ok);
+    for (int round = 0; round < 10; ++round)
+    {
+        ++bench.clock.now;
+        bench.device.poll();
+        restarted.poll();
+    }
+    assert(bench.station.joined_ssids.size() == 2 && bench.station.disconnects == 1);
+    assert(restarted.station().link_state() == LinkState::connecting);
+}
+
 /// A new program for the device, sent from the host; damaged bytes on the line as in test_tcp_stream().
 void test_update(std::size_t corrupt_every)
 {
@@ -572,6 +632,7 @@ int main()
     test_connect_failure();
     test_listener_and_udp();
     test_device_restart();
+    test_host_restart();
     test_update(0);
     test_update(20011);
     test_update(3001);

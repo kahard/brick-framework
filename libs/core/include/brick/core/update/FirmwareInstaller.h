@@ -24,7 +24,9 @@ namespace brick::core::update
 /// in the internal flash, and the new program starts on trial. It has
 /// kTrialStarts starts (a watchdog ends one that hangs) to say it works
 /// (NorFirmwareUpdate::confirm()); after that the program before comes back
-/// (rolling_back) and the record says rolled_back.
+/// (rolling_back) and the record says rolled_back. A program written by
+/// other means while one is on trial (a debug probe) ends the trial: it is
+/// left alone and starts as it is.
 ///
 /// A power cut anywhere leaves the record as it was before the step, so the
 /// next start does the step again: the program in use is only touched once
@@ -55,6 +57,9 @@ private:
     Status check_slot_(std::uint8_t slot, FirmwareImageHeader& header);
     /// Whether the internal flash holds the image header describes.
     bool flash_holds_(const FirmwareImageHeader& header);
+    /// Whether the program on trial was replaced by other means: the internal
+    /// flash does not hold the image of slot current.
+    bool replaced_(const UpdateRecord& record);
     bool blank_(std::uint32_t address, std::uint32_t size);
     /// The program in the internal flash, as it lies, into slot as an image.
     Status back_up_(std::uint8_t slot);

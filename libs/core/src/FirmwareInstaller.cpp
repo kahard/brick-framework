@@ -45,6 +45,17 @@ FirmwareInstaller::Start FirmwareInstaller::run()
         case UpdateState::installing:
             return install_next_(record);
         case UpdateState::trial:
+            if (replaced_(record))
+            {
+                logger_.info(kTag, "the program in the flash is not the one on trial (a debug probe wrote it?): "
+                                   "the trial ends, it starts as it is");
+                record.state    = UpdateState::idle;
+                record.current  = UpdateRecord::kNoSlot;
+                record.previous = UpdateRecord::kNoSlot;
+                record.starts   = 0;
+                (void)save_(record);
+                return Start::program;
+            }
             if (record.starts >= kTrialStarts)
             {
                 logger_.error(kTag, "the new program did not say it works in %u starts: back to the one before",
@@ -192,6 +203,15 @@ bool FirmwareInstaller::flash_holds_(const FirmwareImageHeader& header)
         }
     }
     return hash.finish() == header.digest;
+}
+
+bool FirmwareInstaller::replaced_(const UpdateRecord& record)
+{
+    FirmwareImageHeader on_trial;
+    if (record.current >= 2U || !is_ok(read_image_header(images_, layout_.slots[record.current], on_trial))
+        || !on_trial.fits(layout_))
+        return false;  // nothing to compare with: the trial goes on
+    return !flash_holds_(on_trial);
 }
 
 bool FirmwareInstaller::blank_(std::uint32_t address, std::uint32_t size)

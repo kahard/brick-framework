@@ -562,6 +562,37 @@ void test_roll_back()
     assert(device.record().next == 0);
 }
 
+void test_program_by_probe_during_trial()
+{
+    Device        device;
+    const Program first  = make_program("first", 6000, 2000, 21);
+    const Program second = make_program("second", 9000, 5000, 22);
+    const Program third  = make_program("third", 7000, 3000, 23);
+    flash_by_probe(device.flash, first);
+    assert(device.send(second.image()) == Status::ok);
+    assert(device.installer.run() == FirmwareInstaller::Start::trial);
+
+    // Another program through the probe before the new one said it works:
+    // it stays, however often the device starts.
+    flash_by_probe(device.flash, third);
+    for (int start = 0; start < 5; ++start)
+        assert(device.installer.run() == FirmwareInstaller::Start::program);
+    assert(flash_holds(device.flash, third));
+    UpdateRecord record = device.record();
+    assert(record.state == UpdateState::idle && record.current == UpdateRecord::kNoSlot
+           && record.previous == UpdateRecord::kNoSlot);
+
+    // The next update copies it first, as any program that came by probe.
+    assert(device.send(second.image()) == Status::ok);
+    assert(device.record().next == 0);
+    assert(device.installer.run() == FirmwareInstaller::Start::trial);
+    assert(flash_holds(device.flash, second));
+    assert(device.record().previous == 1);
+    for (int start = 0; start < FirmwareInstaller::kTrialStarts; ++start)
+        (void)device.installer.run();
+    assert(flash_holds(device.flash, third));
+}
+
 void test_rejected_image()
 {
     Device        device;
@@ -704,6 +735,7 @@ int main()
     test_upload();
     test_install_confirm_and_next();
     test_roll_back();
+    test_program_by_probe_during_trial();
     test_rejected_image();
     test_power_cuts_while_installing();
     test_power_cuts_while_rolling_back();

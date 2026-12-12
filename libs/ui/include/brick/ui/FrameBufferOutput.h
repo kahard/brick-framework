@@ -55,6 +55,12 @@ public:
     /// The buffer on the screen.
     std::uint8_t shown() const { return shown_; }
 
+    /// Something else drew into the buffers (a video player) and left
+    /// `shown` on the screen: the next flush draws all of the screen again,
+    /// into another buffer once the display shows that one, and each other
+    /// buffer catches up in full when its turn comes.
+    void restart(std::uint8_t shown);
+
 private:
     Status draw_(Ui& ui, std::uint8_t index, Rect area, std::uint32_t timeout_ms);
     Status copy_band_(Ui& ui, std::uint8_t index, Rect area, std::uint32_t timeout_ms);

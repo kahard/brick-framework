@@ -117,16 +117,27 @@ response.attach(kEditorPage, sizeof(kEditorPage));  // in flash, sent as it is
 `HttpServer` (one connection at a time, request and response in fixed
 buffers, never blocking), a page that lists the networks of the last scan and
 takes a network (or a hidden one typed in) and its password. The choice goes
-to a `WifiCredentialStore` and the manager joins it (`set_networks()`);
-"Forget" stores "no network" and opens the hotspot again (also
+to a `WifiCredentialStore` and the manager joins one of its networks
+(`set_networks()`). The networks kept are listed, each with "Forget"; without
+any the store says "no network" and the hotspot opens again (also
 `forget_network()`, e.g. for a button held down). The page is served on the
 hotspot and at the device's address in the joined network. While the hotspot
 is up, `CaptiveDns` answers every DNS name with the hotspot's address and the
 server sends any request for a name there: a phone that joins the hotspot
-opens the page by itself (captive portal). `WifiCredentialStore` keeps one
-checked record (SSID, password, hidden; or "no network") in any
-`IByteStorage`, so the chosen network survives a restart; an application uses
-it in place of its built-in network when a record exists.
+opens the page by itself (captive portal). `WifiCredentialStore` keeps up to
+five networks (its capacity, one by default), each a checked record (SSID,
+password, hidden; or "no network") in any `IByteStorage`, the one chosen last
+first, so the chosen networks survive a restart; an application uses them in
+place of its built-in network when a record exists. With one place it reads
+and writes the single record of earlier versions.
+
+The portal can also live in the application's own server: started with
+`http_port` 0 and a `path` such as `/wifi/`, it has no server of its own, and
+that server passes it every request `serves()` accepts (its pages, and while
+the hotspot is up everything asked of the hotspot's address or of a name the
+captive DNS answered); the network changes half a second after the answer.
+`WifiManager::keep_access_point(true)` opens the hotspot on request and keeps
+it open while connected, e.g. for a phone to add another network.
 
 ```cpp
 static EspTcpListener listener;            // platform objects in the target entry point
@@ -212,8 +223,8 @@ LAN87xx, DP83848, KSZ80xx or generic); the board profile supplies the pins.
 (`esp_netif_tcpip_exec`) and gets the answer there; `EspTcpSocket`,
 `EspTcpListener` and `EspUdpSocket` are non-blocking lwIP sockets. The
 hotspot's DHCP server offers the device itself as the DNS server (for
-`CaptiveDns`). `EspNvsStorage` is an `IByteStorage` kept as one NVS blob
-(started by `EspWifi::begin()`).
+`CaptiveDns`). `EspNvsStorage` is an `IByteStorage` kept as one NVS blob of
+up to 1 KB, 256 B by default (started by `EspWifi::begin()`).
 
 ### ESP8266 (Arduino)
 

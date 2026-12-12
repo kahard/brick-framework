@@ -522,6 +522,60 @@ void test_wifi_credential_store()
     assert(damaged.load() == Status::not_found && damaged.network() == nullptr);
 }
 
+std::vector<std::string> ssids_of(const WifiCredentialStore& store)
+{
+    std::vector<std::string> ssids;
+    for (std::size_t index = 0; index < store.count(); ++index)
+        ssids.emplace_back(store.networks()[index].ssid);
+    return ssids;
+}
+
+void test_wifi_credential_store_keeps_several()
+{
+    using List = std::vector<std::string>;
+    MemoryStorage storage;
+    storage.bytes.resize(1024, 0xFF);
+    // A network saved by a one-place store (earlier versions) is read.
+    WifiCredentialStore single(storage, 32);
+    assert(single.save({ "old", "password0" }) == Status::ok);
+    WifiCredentialStore store(storage, 32, 3);
+    assert(store.capacity() == 3 && WifiCredentialStore::footprint(3) == 3 * WifiCredentialStore::kRecordBytes);
+    assert(store.load() == Status::ok && ssids_of(store) == List{ "old" });
+
+    assert(store.save({ "home", "password1" }) == Status::ok);
+    assert(store.save({ "office", "password2" }) == Status::ok);
+    assert(ssids_of(store) == (List{ "office", "home", "old" }));
+    // Chosen again: first, with its new password; nothing is lost.
+    assert(store.save({ "home", "password9" }) == Status::ok);
+    assert(ssids_of(store) == (List{ "home", "office", "old" }));
+    assert(std::strcmp(store.network()->password, "password9") == 0);
+    // A fourth: the one chosen longest ago goes.
+    assert(store.save({ "lab", "", true }) == Status::ok);
+    assert(ssids_of(store) == (List{ "lab", "home", "office" }));
+    assert(store.networks()[0].hidden && !store.networks()[1].hidden);
+
+    WifiCredentialStore again(storage, 32, 3);
+    assert(again.load() == Status::ok && ssids_of(again) == (List{ "lab", "home", "office" }));
+    assert(again.networks()[0].hidden && std::strcmp(again.networks()[1].password, "password9") == 0);
+
+    assert(again.forget("cafe") == Status::not_found);
+    assert(again.forget("home") == Status::ok && ssids_of(again) == (List{ "lab", "office" }));
+    WifiCredentialStore shorter(storage, 32, 3);
+    assert(shorter.load() == Status::ok && ssids_of(shorter) == (List{ "lab", "office" }));
+    // A damaged later record ends the list.
+    storage.bytes[32 + WifiCredentialStore::kRecordBytes + 8] ^= 0x01;
+    WifiCredentialStore damaged(storage, 32, 3);
+    assert(damaged.load() == Status::ok && ssids_of(damaged) == List{ "lab" });
+
+    assert(shorter.forget("lab") == Status::ok && shorter.forget("office") == Status::ok);
+    assert(shorter.stored() && shorter.count() == 0 && shorter.network() == nullptr);
+    WifiCredentialStore none(storage, 32, 3);
+    assert(none.load() == Status::ok && none.stored() && none.count() == 0);
+    // More places than it keeps: cut to kMaxNetworks.
+    WifiCredentialStore large(storage, 0, 99);
+    assert(large.capacity() == WifiCredentialStore::kMaxNetworks);
+}
+
 struct PortalRig
 {
     FakeClock                             clock;
@@ -626,6 +680,95 @@ void test_wifi_setup_portal()
     assert(!rig.listener.listening && !rig.dns_socket.opened);
 }
 
+/// What another server does with the requests the portal serves.
+std::string ask(brick::core::network::WifiSetupPortal& portal, brick::core::network::HttpMethod method,
+                const char* path, const char* host, const char* body = "")
+{
+    static char                       buffer[4096];
+    brick::core::network::HttpRequest request;
+    request.method    = method;
+    request.path      = path;
+    request.host      = host;
+    request.body      = body;
+    request.body_size = std::strlen(body);
+    brick::core::network::HttpResponse response(buffer, sizeof(buffer));
+    if (!portal.serves(request))
+        return "(not served)";
+    portal.handle(request, response);
+    response.end();
+    return std::string(buffer, response.size());
+}
+
+void test_wifi_setup_portal_beside_another_server()
+{
+    using brick::core::network::HttpMethod;
+    PortalRig rig;
+    rig.storage.bytes.resize(1024, 0xFF);
+    WifiCredentialStore                   store(rig.storage, 0, 3);
+    brick::core::network::WifiSetupPortal portal{ rig.manager,  store,   rig.station, rig.hotspot,
+                                                  rig.listener, nullptr, rig.clock,   rig.logger };
+    rig.station.visible = { FakeWifiStation::network("home", -50), FakeWifiStation::network("office", -60) };
+    const auto step     = [&](int times)
+    {
+        for (int index = 0; index < times; ++index)
+        {
+            rig.update(1);
+            portal.update();
+        }
+    };
+    WifiManagerConfig config;
+    config.fallback_access_point = &rig.setup;
+    assert(rig.manager.start(config) == Status::ok);
+    assert(portal.start({ "Panel", 0, "wifi" }) == Status::invalid_argument);
+    assert(portal.start({ "Panel", 0, "/wifi/" }) == Status::ok && portal.running() && !rig.listener.listening);
+    step(3);
+    assert(rig.manager.access_point_active());
+
+    // On the hotspot: everything; elsewhere only its own pages.
+    std::string answer = ask(portal, HttpMethod::get, "/", "192.168.4.1");
+    assert(starts_with(answer, "HTTP/1.1 302 Found\r\nLocation: http://192.168.4.1/wifi/\r\n"));
+    answer = ask(portal, HttpMethod::get, "/generate_204", "connectivitycheck.gstatic.com");
+    assert(contains(answer, "Location: http://192.168.4.1/wifi/"));
+    assert(ask(portal, HttpMethod::get, "/", "192.168.1.20") == "(not served)");
+    assert(ask(portal, HttpMethod::get, "/", "localhost") == "(not served)");
+    assert(ask(portal, HttpMethod::get, "/api/tiles", "192.168.1.20") == "(not served)");
+    answer = ask(portal, HttpMethod::get, "/wifi", "192.168.1.20");
+    assert(contains(answer, "action=\"/wifi/connect\"") && contains(answer, "href=\"/wifi/scan\""));
+
+    // Two networks chosen: both kept and known to the manager, after the answer.
+    answer = ask(portal, HttpMethod::post, "/wifi/connect", "192.168.4.1", "ssid=office&password=password2");
+    assert(contains(answer, "Joining <b>office</b>"));
+    step(1);
+    assert(rig.manager.known_network_count() == 0);  // not yet: the answer goes out first
+    rig.clock.now += 500;
+    step(1);
+    assert(rig.manager.known_network_count() == 1);
+    answer = ask(portal, HttpMethod::post, "/wifi/connect", "192.168.4.1", "ssid=home&password=password1");
+    rig.clock.now += 500;
+    step(3);
+    assert(rig.manager.known_network_count() == 2 && store.count() == 2);
+    rig.station.join();
+    step(3);
+    assert(rig.manager.state() == WifiManagerState::connected && !rig.manager.access_point_active());
+    // The hotspot closed: a name is no longer the portal's.
+    assert(ask(portal, HttpMethod::get, "/", "connectivitycheck.gstatic.com") == "(not served)");
+
+    answer = ask(portal, HttpMethod::get, "/wifi/", "192.168.1.20");
+    assert(contains(answer, "Networks the device remembers"));
+    assert(contains(answer, "value=\"home\"><button>Forget home") && contains(answer, "Forget office"));
+    answer = ask(portal, HttpMethod::post, "/wifi/forget", "192.168.1.20", "ssid=office");
+    assert(contains(answer, "joins another network it remembers"));
+    rig.clock.now += 500;
+    step(3);
+    assert(store.count() == 1 && rig.manager.known_network_count() == 1);
+    assert(std::strcmp(store.network()->ssid, "home") == 0);
+    answer = ask(portal, HttpMethod::post, "/wifi/forget", "192.168.1.20", "ssid=home");
+    assert(contains(answer, "opens its hotspot again"));
+    rig.clock.now += 500;
+    step(3);
+    assert(store.count() == 0 && rig.manager.access_point_active());
+}
+
 }  // namespace
 
 int main()
@@ -639,7 +782,9 @@ int main()
     test_http_server_body_sink_endings();
     test_captive_dns_answer();
     test_wifi_credential_store();
+    test_wifi_credential_store_keeps_several();
     test_wifi_setup_portal();
+    test_wifi_setup_portal_beside_another_server();
     std::puts("brick_setup_portal_tests: all passed");
     return 0;
 }

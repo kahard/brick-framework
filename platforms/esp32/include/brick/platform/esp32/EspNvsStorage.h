@@ -11,15 +11,18 @@ namespace brick::platform::esp32
 
 /// IByteStorage kept as one NVS blob (key in a namespace of the default NVS
 /// partition) of size bytes (up to kMaxSize), blank (0xFF) until written. A
-/// copy stays in RAM; write() stores the whole blob and commits. Call it
-/// after the NVS is started (EspWifi::begin() does that).
+/// copy stays in RAM (kMaxSize bytes); write() stores the whole blob and
+/// commits. A blob written longer by another program (up to kMaxSize) is read
+/// as far as size. Call it after the NVS is started (EspWifi::begin() does
+/// that).
 class EspNvsStorage final : public brick::interfaces::storage::IByteStorage
 {
 public:
-    static constexpr std::size_t kMaxSize = 256;
+    static constexpr std::size_t kMaxSize     = 1024;
+    static constexpr std::size_t kDefaultSize = 256;
 
     /// name_space and key: up to 15 characters, kept as pointers.
-    EspNvsStorage(const char* name_space, const char* key, std::size_t size = kMaxSize);
+    EspNvsStorage(const char* name_space, const char* key, std::size_t size = kDefaultSize);
 
     /// Reads the blob; read() and write() call it when needed.
     Status begin();

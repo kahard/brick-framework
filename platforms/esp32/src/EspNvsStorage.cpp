@@ -28,7 +28,8 @@ Status EspNvsStorage::begin()
     }
     if (error != ESP_OK)
         return to_status(error);
-    std::size_t length = size_;
+    // Room for a longer blob too: only its first size_ bytes are used.
+    std::size_t length = kMaxSize;
     error              = nvs_get_blob(handle, key_, bytes_.data(), &length);
     nvs_close(handle);
     if (error != ESP_OK && error != ESP_ERR_NVS_NOT_FOUND && error != ESP_ERR_NVS_INVALID_LENGTH)

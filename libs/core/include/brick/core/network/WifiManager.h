@@ -91,6 +91,13 @@ public:
     /// networks() changes when scan_count() does. Status::busy while joining
     /// or scanning, Status::not_ready when stopped.
     Status request_scan();
+    /// keep: opens the hotspot now and keeps it open while connected too,
+    /// e.g. for a phone to add a network on a setup page; false: the usual
+    /// rule again (open only while nothing works). Status::not_supported
+    /// without a hotspot (fallback_access_point) or an access point,
+    /// Status::not_ready when stopped.
+    Status keep_access_point(bool keep);
+    bool   access_point_kept() const { return keep_access_point_; }
 
     WifiManagerState state() const { return state_; }
     /// The network being joined or joined; nullptr otherwise.
@@ -137,6 +144,7 @@ private:
     std::size_t                                                last_failed_         = kNoWifiNetwork;
     bool                                                       scan_requested_      = false;
     bool                                                       access_point_active_ = false;
+    bool                                                       keep_access_point_   = false;
 };
 
 }  // namespace brick::core::network

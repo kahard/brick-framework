@@ -11,6 +11,10 @@
 namespace brick::boards::panel480
 {
 
+/// The backlight's enable line: switched on by the display, dimmed by PWM
+/// (LEDC timer 0, channel 0) once the backlight starts.
+inline constexpr gpio_num_t kBacklightGpio = GPIO_NUM_38;
+
 inline brick::platform::esp32::s3::St7701sRgbPanelConfig display_config()
 {
     static constexpr std::uint8_t sequence[] = {
@@ -48,7 +52,7 @@ inline brick::platform::esp32::s3::St7701sRgbPanelConfig display_config()
     config.vsync_gpio         = GPIO_NUM_17;
     config.de_gpio            = GPIO_NUM_18;
     config.pclk_gpio          = GPIO_NUM_21;
-    config.backlight_gpio     = GPIO_NUM_38;
+    config.backlight_gpio     = kBacklightGpio;
     config.data_gpios         = { 4, 5, 6, 7, 15, 8, 20, 3, 46, 9, 10, 11, 12, 13, 14, 0 };
     config.init_sequence      = sequence;
     config.init_sequence_size = sizeof(sequence);

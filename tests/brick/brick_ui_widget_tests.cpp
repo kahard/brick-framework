@@ -208,6 +208,115 @@ void test_themes()
     }
 }
 
+void test_theme_options()
+{
+    // Without options a theme is its own, at compile time too.
+    static_assert(themes::glass(kFonts, {}).tile.normal.radius == 18);
+    assert(kGlass.tile.normal.fill_alpha == 11 && kGlass.tile.pressed.fill_alpha == 46);
+    assert(kGlass.palette.accent == hex(0x4FD1C5) && kGlass.palette.on_accent == hex(0x04211D));
+    assert(kTonal.tile.normal.radius == 16 && kTonal.card.radius == 24 && kTonal.tile.normal.fill_alpha == kOpaque);
+    assert(kTonal.palette.page == hex(0x12161E) && kTonal.palette.surface == hex(0x1B202B));
+    assert(kMinimal.tile.normal.radius == 0 && kMinimal.palette.accent == hex(0xFF8A3D));
+
+    // The radius: the tiles' as asked, the rest in step, pills kept.
+    ThemeOptions round;
+    round.radius      = 8;
+    const Theme glass = themes::glass(kFonts, round);
+    assert(glass.tile.normal.radius == 8 && glass.tile.selected.radius == 8 && glass.card.radius == 8);
+    assert(glass.sheet.radius == 10);  // 22 / 18 of the tiles'
+    assert(glass.badge.radius == kPill && glass.primary_button.normal.radius == kPill);
+    const Theme tonal = themes::tonal(kFonts, round);
+    assert(tonal.tile.normal.radius == 8 && tonal.card.radius == 12 && tonal.sheet.radius == 14);
+    assert(themes::minimal(kFonts, round).tile.normal.radius == 8);
+    round.radius = 0;
+    assert(themes::tonal(kFonts, round).card.radius == 0 && themes::glass(kFonts, round).popup.radius == 0);
+    round.radius = 100;
+    assert(themes::glass(kFonts, round).tile.normal.radius == kMaxThemeRadius);
+
+    // Translucency: 0 % covers, 100 % shows all.
+    ThemeOptions clear;
+    clear.translucency = 0;
+    assert(themes::glass(kFonts, clear).tile.normal.fill_alpha == 64);
+    assert(themes::glass(kFonts, clear).tile.pressed.fill_alpha == 99);
+    assert(themes::tonal(kFonts, clear).tile.normal.fill_alpha == kOpaque);
+    clear.translucency = 50;
+    assert(themes::tonal(kFonts, clear).tile.normal.fill_alpha == 128
+           && themes::tonal(kFonts, clear).card.fill_alpha == 128);
+    clear.translucency = 100;
+    assert(themes::glass(kFonts, clear).card.fill_alpha == 0
+           && themes::tonal(kFonts, clear).tile.pressed.fill_alpha == 0);
+
+    // An accent: the tonal surfaces take shades of it, the text on it is read.
+    ThemeOptions pink;
+    pink.has_accent   = true;
+    pink.accent       = hex(0xFF8FB8);
+    const Theme toned = themes::tonal(kFonts, pink);
+    assert(toned.palette.accent == pink.accent && toned.palette.page != kTonal.palette.page);
+    assert(red8(toned.palette.surface) > green8(toned.palette.surface));              // pink, not the blue-grey
+    assert(toned.palette.on_accent != kWhite && red8(toned.palette.on_accent) < 64);  // dark on a light accent
+    ThemeOptions navy;
+    navy.has_accent = true;
+    navy.accent     = hex(0x1A237E);
+    assert(themes::glass(kFonts, navy).palette.on_accent == kWhite);  // white on a dark one
+    assert(themes::minimal(kFonts, navy).palette.accent == navy.accent);
+    assert(themes::minimal(kFonts, navy).palette.live == navy.accent);
+
+    // The page and the tiles: the person's colours, the steps made from them;
+    // the text stays light on dark ones.
+    ThemeOptions blue;
+    blue.has_page    = true;
+    blue.page        = hex(0x0D1626);
+    blue.has_surface = true;
+    blue.surface     = hex(0x1B2A44);
+    const Theme deep = themes::tonal(kFonts, blue);
+    assert(deep.palette.page == blue.page && deep.page.fill == blue.page);
+    assert(deep.palette.surface == blue.surface && deep.tile.normal.fill == blue.surface
+           && deep.bar.fill == blue.surface);
+    assert(blue8(deep.palette.raised) > blue8(blue.surface) && deep.palette.raised != blue.surface);  // lighter
+    assert(deep.palette.text == kTonal.palette.text);
+    const Theme deep_glass = themes::glass(kFonts, blue);
+    assert(deep_glass.page.fill == blue.page && deep_glass.tile.normal.fill == blue.surface);
+    assert(deep_glass.tile.normal.fill_alpha == 43);  // a coloured veil, 83 % shows through
+    assert(deep_glass.tile.normal.stroke == kWhite);
+    const Theme deep_minimal = themes::minimal(kFonts, blue);
+    assert(deep_minimal.page.fill == blue.page && deep_minimal.tile.normal.fill == blue.surface);
+    assert(deep_minimal.tile.normal.fill_alpha == kOpaque && deep_minimal.tile.normal.stroke_alpha == kOpaque);
+
+    // A light page and tiles: dark text, steps darker, black veils on glass.
+    ThemeOptions paper;
+    paper.has_page    = true;
+    paper.page        = hex(0xEEF0F3);
+    paper.has_surface = true;
+    paper.surface     = hex(0xFFFFFF);
+    const Theme light = themes::tonal(kFonts, paper);
+    assert(themes::parts::luma(light.palette.text) < 64
+           && themes::parts::luma(light.palette.muted) > themes::parts::luma(light.palette.text));
+    assert(themes::parts::luma(light.palette.raised) < themes::parts::luma(paper.surface));
+    paper.has_surface       = false;
+    const Theme light_glass = themes::glass(kFonts, paper);
+    assert(light_glass.tile.normal.fill == 0 && light_glass.tile.normal.stroke == 0);  // black veil and hairline
+    assert(themes::parts::luma(light_glass.palette.text) < 64);
+    assert(themes::parts::luma(themes::minimal(kFonts, paper).palette.text) < 64);
+
+    // Only the page: tonal tiles a step lighter than it.
+    ThemeOptions page_only;
+    page_only.has_page        = true;
+    page_only.page            = hex(0x101010);
+    const Theme stepped_tonal = themes::tonal(kFonts, page_only);
+    assert(themes::parts::luma(stepped_tonal.palette.surface) > themes::parts::luma(page_only.page));
+
+    // A text colour of the person's goes everywhere, its muted shade too.
+    ThemeOptions cream;
+    cream.has_text = true;
+    cream.text     = hex(0xF3EAD8);
+    for (const Theme& theme :
+         { themes::tonal(kFonts, cream), themes::glass(kFonts, cream), themes::minimal(kFonts, cream) })
+    {
+        assert(theme.palette.text == cream.text);
+        assert(theme.palette.muted != cream.text);
+    }
+}
+
 void test_tree()
 {
     Box root, a, b, c, d;
@@ -987,6 +1096,7 @@ void test_frame_buffer_output()
 int main()
 {
     test_themes();
+    test_theme_options();
     test_tree();
     test_invalidation();
     test_dirty_region();

@@ -106,6 +106,27 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   przepisuje sektory 4 KB, których dotyka zapis, i pomija sektory bez zmian.
   W symulatorze PC `--eeprom PLIK` trzyma EEPROM płytki w pliku między
   uruchomieniami (`PcByteStorage` z plikiem).
+- Lico: motywy budowane w czasie pracy z opcjami (`ThemeOptions`): własny
+  kolor akcentu (tekst na nim jasny albo ciemny tak, żeby był czytelny; w
+  motywie Tonalnym akcent lekko barwi też tła i teksty), zaokrąglenie
+  kafelka 0–32 px (pozostałe powierzchnie w tej samej proporcji, kształty
+  pigułki zostają pigułkami), przezroczystość kafelków w procentach (Szkło:
+  zasłona kafelka, Tonalny: krycie wypełnienia) oraz własne kolory tła,
+  kafelków i tekstu (z nich motyw wylicza resztę: powierzchnie podniesione i
+  zaznaczone, linie, tekst przygaszony; na jasnym tle albo kafelku tekst
+  robi się ciemny, chyba że podano jego kolor). Bez opcji motywy są takie
+  same jak wcześniej i dalej dają się liczyć przy kompilacji,
+- `INorFlash` umie zapisywać: `erase_sector()` (4 KB do 0xFF) i
+  `program()` (dowolna długość, po stronach układu), z ograniczonym czasem
+  czekania na układ; zaimplementowane w `SpiNorFlash` STM32F1 i STM32H7 oraz
+  w `PcNorFlash`. `NorFlashStorage` (core) daje obszar flasha NOR jako
+  `IByteStorage`: zapis sektor po sektorze, sektor zapisywany w całości jest
+  kasowany bez czytania, częściowy czytany do bufora od wywołującego i
+  kasowany tylko wtedy, gdy jakiś bit musi wrócić do 1,
+- płytka Panel 480 (ESP32-S3): podświetlenie ściemniane PWM (`backlight()`,
+  LEDC, 5 kHz) zamiast samego włączenia przez sterownik wyświetlacza. Flaga
+  `backlight` jest włączona w `Panel480DefaultFeatures`; własne `Features`
+  projektu bez tej flagi działają jak dotąd.
 
 ### Changed
 

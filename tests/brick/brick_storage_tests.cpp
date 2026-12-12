@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -6,12 +7,14 @@
 #include <vector>
 
 #include "brick/core/storage/DocumentStore.h"
+#include "brick/core/storage/NorFlashStorage.h"
 
 namespace
 {
 
 using brick::Status;
 using brick::core::storage::DocumentStore;
+using brick::core::storage::NorFlashStorage;
 
 /// EEPROM in memory that can lose power: after cut_after more bytes a write
 /// stops half way and fails. Reads longer than max_read are refused, as a
@@ -205,10 +208,109 @@ void test_sequence_wraps()
     assert(read_text(later) == "b");
 }
 
+/// NOR flash in memory as the chip behaves: programming only clears bits,
+/// erasing sets a 4 KB sector to 0xFF; erases counted.
+class TestNorFlash final : public brick::interfaces::storage::INorFlash
+{
+public:
+    explicit TestNorFlash(std::size_t size) : bytes(size, 0xFF) {}
+
+    Status read_id(brick::interfaces::storage::JedecId& id) override
+    {
+        id = { 0xEF, 0x40, 0x17 };
+        return Status::ok;
+    }
+
+    Status read(std::uint32_t address, void* data, std::size_t size) override
+    {
+        if (address + size > bytes.size())
+            return Status::invalid_argument;
+        std::memcpy(data, bytes.data() + address, size);
+        return Status::ok;
+    }
+
+    Status erase_sector(std::uint32_t address) override
+    {
+        const std::size_t start = address - address % kSectorBytes;
+        std::fill(bytes.begin() + static_cast<long>(start), bytes.begin() + static_cast<long>(start + kSectorBytes),
+                  0xFF);
+        ++erases;
+        return Status::ok;
+    }
+
+    Status program(std::uint32_t address, const void* data, std::size_t size) override
+    {
+        if (address + size > bytes.size())
+            return Status::invalid_argument;
+        const auto* from = static_cast<const std::uint8_t*>(data);
+        for (std::size_t index = 0; index < size; ++index)
+            bytes[address + index] &= from[index];
+        ++programs;
+        return Status::ok;
+    }
+
+    std::vector<std::uint8_t> bytes;
+    int                       erases   = 0;
+    int                       programs = 0;
+};
+
+void test_nor_flash_storage()
+{
+    constexpr std::size_t     kSector = NorFlashStorage::kSectorBytes;
+    TestNorFlash              flash(8 * kSector);
+    std::vector<std::uint8_t> sector(kSector);
+    // Three sectors from the second one on.
+    NorFlashStorage storage(flash, kSector, 3 * kSector, sector.data());
+    assert(storage.size() == 3 * kSector);
+
+    // Into erased flash: programmed in place, nothing erased.
+    const char hello[] = "hello";
+    assert(storage.write(10, hello, 5) == Status::ok);
+    assert(flash.erases == 0 && flash.bytes[kSector + 10] == 'h');
+    char back[8] = {};
+    assert(storage.read(10, back, 5) == Status::ok && std::memcmp(back, "hello", 5) == 0);
+
+    // The same again: nothing done; bits only cleared ("L" over "l"):
+    // programmed in place; bits set: the sector merged and erased.
+    const int programs = flash.programs;
+    assert(storage.write(10, hello, 5) == Status::ok);
+    assert(flash.programs == programs && flash.erases == 0);
+    assert(storage.write(11, "E", 1) == Status::ok);
+    assert(flash.erases == 0 && flash.bytes[kSector + 11] == 'E');
+    assert(storage.write(12, "zz", 2) == Status::ok);  // z sets bits l has clear
+    assert(flash.erases == 1);
+    assert(storage.read(10, back, 5) == Status::ok && std::memcmp(back, "hEzzo", 5) == 0);
+
+    // Across a sector's end, and a whole sector: the whole one written blind.
+    std::vector<std::uint8_t> big(kSector + 100);
+    for (std::size_t index = 0; index < big.size(); ++index)
+        big[index] = static_cast<std::uint8_t>(index * 7);
+    assert(storage.write(kSector - 50, big.data(), big.size()) == Status::ok);
+    std::vector<std::uint8_t> read_back(big.size());
+    assert(storage.read(kSector - 50, read_back.data(), read_back.size()) == Status::ok && read_back == big);
+    assert(storage.read(10, back, 5) == Status::ok && std::memcmp(back, "hEzzo", 5) == 0);
+    // Outside the region nothing changed.
+    assert(flash.bytes[kSector - 1] == 0xFF && flash.bytes[4 * kSector] == 0xFF);
+
+    // Refused: beyond the region, no buffer, a region off the sectors.
+    assert(storage.write(3 * kSector - 2, hello, 5) == Status::invalid_argument);
+    assert(storage.read(3 * kSector, back, 1) == Status::invalid_argument);
+    NorFlashStorage no_buffer(flash, 0, kSector, nullptr);
+    assert(no_buffer.write(0, hello, 1) == Status::invalid_argument);
+    NorFlashStorage off(flash, 100, kSector, sector.data());
+    assert(off.read(0, back, 1) == Status::invalid_argument);
+
+    // A document store on it, as a panel keeps a file in NOR.
+    DocumentStore document(storage, 0, 1000, kSector);
+    assert(document.write("{\"a\": 1}", 8) == Status::ok);
+    assert(read_text(document) == "{\"a\": 1}");
+}
+
 }  // namespace
 
 int main()
 {
+    test_nor_flash_storage();
     test_blank_and_layout();
     test_write_read_and_alternate();
     test_power_cut_keeps_the_previous_one();

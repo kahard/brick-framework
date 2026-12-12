@@ -35,6 +35,7 @@ add_library(brick_core STATIC
     libs/core/src/JsonReader.cpp
     libs/core/src/MqttClient.cpp
     libs/core/src/MqttTopic.cpp
+    libs/core/src/NorFlashStorage.cpp
     libs/core/src/NetworkSelector.cpp
     libs/core/src/NorFlashCatalog.cpp
     libs/core/src/PcmSource.cpp

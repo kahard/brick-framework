@@ -21,6 +21,10 @@ namespace
     // erase 400 ms; with room.
     constexpr std::uint32_t kProgramMs = 10;
     constexpr std::uint32_t kEraseMs   = 500;
+    /// Erases of a sector that does not read blank afterwards.
+    constexpr int kEraseAttempts = 3;
+    /// The read-back of an erased sector, a piece at a time on the stack.
+    constexpr std::size_t kCheckBytes = 128;
 
     std::array<std::uint8_t, 4> with_address(std::uint8_t command, std::uint32_t address)
     {
@@ -56,12 +60,40 @@ Status SpiNorFlash::read(std::uint32_t address, void* data, std::size_t size)
 
 Status SpiNorFlash::erase_sector(std::uint32_t address)
 {
-    if (const Status status = transfer_(&kWriteEnableCommand, 1, nullptr, 0); !is_ok(status))
-        return status;
-    const std::array<std::uint8_t, 4> command = with_address(kSectorEraseCommand, address);
-    if (const Status status = transfer_(command.data(), command.size(), nullptr, 0); !is_ok(status))
-        return status;
-    return wait_(kEraseMs);
+    const std::uint32_t start = address - address % kSectorBytes;
+    for (int attempt = 0; attempt < kEraseAttempts; ++attempt)
+    {
+        if (const Status status = transfer_(&kWriteEnableCommand, 1, nullptr, 0); !is_ok(status))
+            return status;
+        const std::array<std::uint8_t, 4> command = with_address(kSectorEraseCommand, start);
+        if (const Status status = transfer_(command.data(), command.size(), nullptr, 0); !is_ok(status))
+            return status;
+        if (const Status status = wait_(kEraseMs); !is_ok(status))
+            return status;
+        // An erase the chip ignored ends at once and leaves the old data.
+        bool blank = false;
+        if (const Status status = blank_(start, blank); !is_ok(status))
+            return status;
+        if (blank)
+            return Status::ok;
+    }
+    return Status::error;
+}
+
+Status SpiNorFlash::blank_(std::uint32_t start, bool& blank)
+{
+    blank = false;
+    std::array<std::uint8_t, kCheckBytes> bytes{};
+    for (std::uint32_t at = 0; at < kSectorBytes; at += kCheckBytes)
+    {
+        if (const Status status = read(start + at, bytes.data(), bytes.size()); !is_ok(status))
+            return status;
+        for (const std::uint8_t byte : bytes)
+            if (byte != 0xFF)
+                return Status::ok;
+    }
+    blank = true;
+    return Status::ok;
 }
 
 Status SpiNorFlash::program(std::uint32_t address, const void* data, std::size_t size)

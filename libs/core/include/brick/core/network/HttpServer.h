@@ -37,34 +37,54 @@ struct HttpRequest
 
 /// A response written into a fixed buffer: the status line and headers
 /// first, then the body. The connection closes after it (no Content-Length
-/// needed). Text that does not fit is cut; truncated() tells.
+/// needed). Text that does not fit is cut; truncated() tells. The body may
+/// end with bytes kept elsewhere (attach()), e.g. a page in flash.
 class HttpResponse final
 {
 public:
     HttpResponse(char* buffer, std::size_t capacity);
 
-    /// Writes the status line and headers; call it once, before the body.
+    /// Writes the status line and the headers Content-Type, Cache-Control:
+    /// no-store and Connection: close; call it once, before the body.
     HttpResponse& start(std::uint16_t status, const char* content_type = "text/html; charset=utf-8");
+    /// One more header after start(), before the body ("Content-Encoding",
+    /// "gzip"). After the body has begun it is not written (truncated()).
+    HttpResponse& header(const char* name, const char* value);
     /// A complete "302 Found" to location, without a body.
     HttpResponse& redirect(const char* location);
     HttpResponse& text(const char* text);
     /// The text with &, <, >, " and ' as HTML entities, for user data.
     HttpResponse& escaped(const char* text);
     HttpResponse& number(long value);
+    /// The rest of the body: size bytes sent from where they lie, without
+    /// being copied, so they must stay there until the response is sent
+    /// (flash, a buffer of the handler). Nothing can follow them (what does
+    /// is not written: truncated()).
+    HttpResponse& attach(const void* data, std::size_t size);
+    /// Ends the headers when no body follows; HttpServer calls it after the
+    /// handler.
+    void end();
 
-    const char* data() const { return buffer_; }
-    std::size_t size() const { return size_; }
-    bool        started() const { return started_; }
-    bool        truncated() const { return truncated_; }
+    const char*         data() const { return buffer_; }
+    std::size_t         size() const { return size_; }
+    const std::uint8_t* attached() const { return attached_; }
+    std::size_t         attached_size() const { return attached_size_; }
+    bool                started() const { return started_; }
+    bool                truncated() const { return truncated_; }
 
 private:
     void append_(const char* text, std::size_t length);
+    /// Ends the headers before the first byte of the body.
+    bool body_();
 
-    char*       buffer_;
-    std::size_t capacity_;
-    std::size_t size_      = 0;
-    bool        started_   = false;
-    bool        truncated_ = false;
+    char*               buffer_;
+    std::size_t         capacity_;
+    std::size_t         size_          = 0;
+    const std::uint8_t* attached_      = nullptr;
+    std::size_t         attached_size_ = 0;
+    bool                started_       = false;
+    bool                headers_open_  = false;  ///< after start(), before the body
+    bool                truncated_     = false;
 };
 
 /// Takes the body of a request too large for the server's request buffer (an
@@ -149,6 +169,8 @@ private:
     /// The request with sink_ has ended: its answer goes out.
     void end_stream_(Status outcome);
     void send_();
+    /// What the response says goes out next.
+    void answer_(HttpResponse& response);
     /// true once the whole request is in the buffer; answers errors itself.
     bool complete_request_(HttpRequest& request);
     void answer_error_(std::uint16_t status);
@@ -162,6 +184,8 @@ private:
     std::size_t                        request_capacity_;
     char*                              response_;
     std::size_t                        response_capacity_;
+    const std::uint8_t*                attached_      = nullptr;  ///< the response's body after the buffer
+    std::size_t                        attached_size_ = 0;
     interfaces::network::ITcpSocket*   client_        = nullptr;
     IHttpBodySink*                     sink_          = nullptr;
     std::size_t                        body_left_     = 0;  ///< bytes of the body still to read

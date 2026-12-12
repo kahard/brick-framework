@@ -91,6 +91,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   i `#`. Sprawdzony z Mosquitto 2.0: QoS 0 i 1, wiadomość 1500 B, wiadomości
   zachowane, keep-alive 5 s, odmowa przy złym haśle (kod 5), ostatnia wola po
   zerwaniu połączenia. Bez TLS.
+- `HttpResponse::header()` dopisuje nagłówki po `start()` (np.
+  `Content-Encoding: gzip`), a `attach()` kończy treść bajtami wysyłanymi
+  prosto z miejsca, w którym leżą (strona spakowana we flashu), bez
+  kopiowania do bufora odpowiedzi; `HttpServer` zna też kody 403, 409, 500 i
+  503.
 
 ### Changed
 

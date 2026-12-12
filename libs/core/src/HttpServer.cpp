@@ -19,16 +19,24 @@ namespace
                 return "Found";
             case 400:
                 return "Bad Request";
+            case 403:
+                return "Forbidden";
             case 404:
                 return "Not Found";
             case 405:
                 return "Method Not Allowed";
             case 408:
                 return "Request Timeout";
+            case 409:
+                return "Conflict";
             case 413:
                 return "Content Too Large";
             case 431:
                 return "Request Header Fields Too Large";
+            case 500:
+                return "Internal Server Error";
+            case 503:
+                return "Service Unavailable";
             default:
                 return "Error";
         }
@@ -78,7 +86,23 @@ HttpResponse& HttpResponse::start(std::uint16_t status, const char* content_type
     started_ = true;
     text("HTTP/1.1 ").number(status).text(" ").text(reason(status));
     text("\r\nContent-Type: ").text(content_type);
-    return text("\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+    text("\r\nCache-Control: no-store\r\nConnection: close\r\n");
+    headers_open_ = true;
+    return *this;
+}
+
+HttpResponse& HttpResponse::header(const char* name, const char* value)
+{
+    if (!headers_open_)
+    {
+        truncated_ = true;
+        return *this;
+    }
+    append_(name, std::strlen(name));
+    append_(": ", 2);
+    append_(value, std::strlen(value));
+    append_("\r\n", 2);
+    return *this;
 }
 
 HttpResponse& HttpResponse::redirect(const char* location)
@@ -88,14 +112,45 @@ HttpResponse& HttpResponse::redirect(const char* location)
     return text("\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
 }
 
+void HttpResponse::end()
+{
+    if (!headers_open_)
+        return;
+    headers_open_ = false;
+    append_("\r\n", 2);
+}
+
+bool HttpResponse::body_()
+{
+    if (attached_size_ > 0)
+    {
+        truncated_ = true;  // nothing goes after the attached bytes
+        return false;
+    }
+    end();
+    return true;
+}
+
+HttpResponse& HttpResponse::attach(const void* data, std::size_t size)
+{
+    if (!body_())
+        return *this;
+    attached_      = static_cast<const std::uint8_t*>(data);
+    attached_size_ = data != nullptr ? size : 0;
+    return *this;
+}
+
 HttpResponse& HttpResponse::text(const char* text)
 {
-    append_(text, std::strlen(text));
+    if (body_())
+        append_(text, std::strlen(text));
     return *this;
 }
 
 HttpResponse& HttpResponse::escaped(const char* text)
 {
+    if (!body_())
+        return *this;
     for (; *text != '\0'; ++text)
     {
         switch (*text)
@@ -125,6 +180,8 @@ HttpResponse& HttpResponse::escaped(const char* text)
 
 HttpResponse& HttpResponse::number(long value)
 {
+    if (!body_())
+        return *this;
     char          digits[24];
     std::size_t   count     = 0;
     const bool    negative  = value < 0;
@@ -269,13 +326,11 @@ void HttpServer::read_()
                 handler_.handle(request, response);
                 if (!response.started())
                     response.start(404, "text/plain").text("Not found\n");
+                response.end();
                 if (response.truncated())
                     logger_.warning(kTag, "Response to %s cut at %u bytes", request.path,
                                     static_cast<unsigned>(response.size()));
-                response_size_ = response.size();
-                sent_          = 0;
-                state_         = State::sending;
-                timer_.start(kRequestTimeoutMs);
+                answer_(response);
                 ++served_;
             }
             if (state_ != State::reading || received_ + 1 >= request_capacity_)
@@ -450,34 +505,44 @@ void HttpServer::end_stream_(Status outcome)
         const std::uint16_t code = is_ok(outcome) ? 200 : outcome == Status::timeout ? 408 : 400;
         response.start(code, "text/plain").text(reason(code)).text("\n");
     }
+    response.end();
     if (is_ok(outcome))
         ++served_;
     else
         logger_.warning(kTag, "Request body ended: %s", to_string(outcome));
-    response_size_ = response.size();
-    sent_          = 0;
-    state_         = State::sending;
-    timer_.start(kRequestTimeoutMs);
+    answer_(response);
 }
 
 void HttpServer::answer_error_(std::uint16_t status)
 {
     HttpResponse response(response_, response_capacity_);
     response.start(status, "text/plain").text(reason(status)).text("\n");
+    answer_(response);
+    logger_.warning(kTag, "Request answered with %u", static_cast<unsigned>(status));
+}
+
+void HttpServer::answer_(HttpResponse& response)
+{
     response_size_ = response.size();
+    attached_      = response.attached();
+    attached_size_ = response.attached_size();
     sent_          = 0;
     state_         = State::sending;
     timer_.start(kRequestTimeoutMs);
-    logger_.warning(kTag, "Request answered with %u", static_cast<unsigned>(status));
 }
 
 void HttpServer::send_()
 {
-    while (sent_ < response_size_)
+    const std::size_t total = response_size_ + attached_size_;
+    while (sent_ < total)
     {
-        std::size_t  count = 0;
-        const Status status =
-            client_->send(reinterpret_cast<const std::uint8_t*>(response_ + sent_), response_size_ - sent_, count);
+        // The buffer first, then the attached bytes.
+        const bool          in_buffer = sent_ < response_size_;
+        const std::uint8_t* from =
+            in_buffer ? reinterpret_cast<const std::uint8_t*>(response_ + sent_) : attached_ + (sent_ - response_size_);
+        const std::size_t left   = in_buffer ? response_size_ - sent_ : total - sent_;
+        std::size_t       count  = 0;
+        const Status      status = client_->send(from, left, count);
         if (is_ok(status) && count > 0)
         {
             sent_ += count;
@@ -494,8 +559,10 @@ void HttpServer::send_()
 void HttpServer::finish_()
 {
     client_->close();
-    client_ = nullptr;
-    state_  = State::idle;
+    client_        = nullptr;
+    attached_      = nullptr;
+    attached_size_ = 0;
+    state_         = State::idle;
 }
 
 }  // namespace brick::core::network

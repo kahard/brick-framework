@@ -100,6 +100,19 @@ mqtt.start(settings);               // then mqtt.update() in the loop
 mqtt.publish("home/hall/lamp/set", "ON");
 ```
 
+`HttpServer` serves a device's own pages and APIs: one connection at a time,
+the request and the response in fixed buffers, never blocking. A body larger
+than the request buffer goes to the handler's `IHttpBodySink` piece by piece.
+`HttpResponse::header()` adds headers after `start()`, and `attach()` ends the
+body with bytes sent from where they lie, without copying them into the
+response buffer: a page compressed into flash goes out whole from a small
+buffer.
+
+```cpp
+response.start(200, "text/html; charset=utf-8").header("Content-Encoding", "gzip");
+response.attach(kEditorPage, sizeof(kEditorPage));  // in flash, sent as it is
+```
+
 `WifiSetupPortal` is a device's Wi-Fi setup page. It serves, through
 `HttpServer` (one connection at a time, request and response in fixed
 buffers, never blocking), a page that lists the networks of the last scan and

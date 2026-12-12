@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
@@ -1019,6 +1020,31 @@ void test_frame_buffer_output()
         scene.slider.set_value(3);
         assert(output.flush(scene.ui, 100) == brick::Status::ok && display.vsyncs == 3);
         assert(display.frames[display.presents.back()] == reference(scene.ui).pixels);
+    }
+    // Restarted after something else drew into the buffers and showed buffer
+    // 0: all of the screen is drawn again into buffer 1 once the display has
+    // left 0's flip behind, and buffer 0 catches up in full on its turn.
+    for (const std::uint8_t count : { std::uint8_t{ 2 }, std::uint8_t{ 3 } })
+    {
+        Scene             scene;
+        FakeDisplay       display(count, false);
+        FrameBufferOutput output(display, display);
+        assert(output.flush(scene.ui, 100) == brick::Status::ok);
+        for (auto& frame : display.frames)
+            std::fill(frame.begin(), frame.end(), std::uint16_t{ 0x1234 });
+        output.restart(0);
+        assert(output.shown() == 0);
+        const auto vsyncs = display.vsyncs;
+        assert(output.flush(scene.ui, 100) == brick::Status::ok);
+        assert(display.presents.back() == 1 && output.shown() == 1 && display.vsyncs == vsyncs + 1);
+        assert(display.frames[1] == reference(scene.ui).pixels);
+        for (std::uint8_t round = 0; round + 1U < count; ++round)
+        {
+            scene.slider.set_value(static_cast<std::uint16_t>(20 + round * 10));
+            assert(output.flush(scene.ui, 100) == brick::Status::ok);
+            assert(display.frames[display.presents.back()] == reference(scene.ui).pixels);
+        }
+        assert(display.presents.back() == 0);
     }
     // Three buffers: the one drawn into is never the one just left.
     {

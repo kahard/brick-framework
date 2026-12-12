@@ -70,6 +70,17 @@ Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
     return Status::ok;
 }
 
+void FrameBufferOutput::restart(std::uint8_t shown)
+{
+    const std::size_t count = frames_.frame_buffer_count() < kMaxBuffers ? frames_.frame_buffer_count() : kMaxBuffers;
+    started_                = false;
+    shown_                  = count > 0 ? static_cast<std::uint8_t>(shown % count) : 0;
+    // The flip to `shown` may still be on its way: the buffer drawn next is
+    // treated as the one left by it, so the flush waits for the display.
+    before_  = count > 1 ? static_cast<std::uint8_t>((shown_ + 1U) % count) : shown_;
+    flipped_ = count > 1;
+}
+
 Status FrameBufferOutput::wait_for_buffer(std::uint32_t timeout_ms)
 {
     const std::size_t count = frames_.frame_buffer_count() < kMaxBuffers ? frames_.frame_buffer_count() : kMaxBuffers;

@@ -139,6 +139,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   ścieżką, a przy otwartym hotspocie wszystko o adres hotspotu albo o nazwę
   z DNS-u portalu). `WifiManager::keep_access_point()` otwiera hotspot na
   żądanie i trzyma go także po połączeniu, np. żeby dodać sieć z telefonu.
+- Lico: `FrameBufferOutput::restart(shown)` oddaje ekran z powrotem po kimś,
+  kto rysował w tych samych buforach ramki (np. odtwarzacz wideo) i zostawił
+  na ekranie bufor `shown`: następne `flush()` rysuje cały ekran w innym
+  buforze, po synchronizacji pionowej, a pozostałe bufory nadrabiają całość
+  w swojej kolejce.
 
 ### Changed
 

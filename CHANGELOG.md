@@ -169,6 +169,14 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   ok. 33 s) bootloader zastępuje poprzednim (2 min 12 s od wysłania); po
   resecie w trakcie wgrywania bootloader wgrywa program od nowa; program
   wgrany programatorem w czasie próby kończy próbę.
+- `brick::ui`: przytrzymanie widać, zanim zadziała. `Widget::holding()`
+  dostaje od `TouchRouter` postęp przytrzymania (w tysięcznych
+  `kHoldMs`, 0 po ruchu palca, puszczeniu albo odwołaniu dotyku), a
+  `Pressable` z `set_holds(true)` napełnia się od dołu kolorem akcentu:
+  półprzezroczysty odcień i obrys, ucięte na tej samej wysokości.
+  Wypełnienie pojawia się po 30% czasu (180 ms), więc zwykłe stuknięcie
+  nie mruga, i rośnie w 24 krokach, czyli kafel rysuje się ponownie
+  najwyżej 24 razy na przytrzymanie.
 
 ### Changed
 

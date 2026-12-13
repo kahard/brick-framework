@@ -18,7 +18,9 @@ class Widget;
 /// finger on one of its items moves up; the item is told cancel()), else
 /// the widget again if it follows any way. Without one the widget stays
 /// pressed while the finger is on it and is clicked if it is lifted there.
-/// A finger that stays still on it for kHoldMs holds it (Widget::hold()).
+/// A finger that stays still on it for kHoldMs holds it (Widget::hold());
+/// until then the widget is told how far the hold has come
+/// (Widget::holding()).
 class TouchRouter final
 {
 public:
@@ -26,6 +28,8 @@ public:
     static constexpr std::int32_t kSlopPixels = 10;
     /// A finger still on a widget this long holds it.
     static constexpr std::uint32_t kHoldMs = 600;
+    /// Widget::holding() at the hold: the whole of kHoldMs.
+    static constexpr std::uint16_t kHoldPermille = 1000;
 
     /// The finger is on the screen at point: just pressed or moved.
     void down(Widget& root, Point point, std::uint32_t now_ms, IEventListener* listener);

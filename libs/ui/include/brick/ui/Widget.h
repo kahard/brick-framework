@@ -159,6 +159,11 @@ protected:
     virtual bool catches_touch() const { return false; }
     /// The finger stayed on it without moving for TouchRouter::kHoldMs.
     virtual Event hold() { return Event::none; }
+    /// How far a hold has come while the finger stays still on it, in
+    /// thousandths of TouchRouter::kHoldMs: called on every tick until the
+    /// hold (1000 just before hold()), and with 0 once the finger moves, is
+    /// lifted or the touch is called off. A widget that holds can show it.
+    virtual void holding(std::uint16_t permille) { (void)permille; }
 
     /// How it arranges its children; nullptr (the default): it does not.
     virtual const Layout* arrangement() const { return nullptr; }

@@ -369,6 +369,70 @@ void test_pressable_touch()
            && recorder.events[0].second == Event::held);
 }
 
+void test_hold_fill()
+{
+    // Held, a tile fills with its accent from the bottom up: a tint and the
+    // outline. A tap is over before it shows; it goes when the finger is
+    // lifted or moves.
+    static constexpr TileStyle kTile = []() constexpr
+    {
+        TileStyle style;
+        style.normal   = themes::parts::filled(0x0000);
+        style.pressed  = style.normal;
+        style.selected = style.normal;
+        return style;
+    }();
+    Ui        ui(kTonal, kWidth, kHeight);
+    Recorder  recorder;
+    Pressable tile(&kTile);
+    ui.set_listener(&recorder);
+    tile.set_frame(rect(10, 10, 80, 40));
+    tile.set_accent(kRed);
+    tile.set_holds(true);
+    ui.add(tile);
+    ui.tick(0);
+
+    finger(ui, 50, 30);
+    ui.tick(100);  // as long as a tap
+    Screen early = painted(ui);
+    assert(early.at(50, 48) == 0x0000 && early.at(11, 45) == 0x0000);
+
+    ui.tick(390);  // past the middle: the lower half
+    Screen half = painted(ui);
+    assert(half.at(50, 45) != 0x0000 && half.at(50, 45) != kRed);  // tinted
+    assert(half.at(11, 45) == kRed && half.at(50, 48) == kRed);    // the outline
+    assert(half.at(50, 20) == 0x0000 && half.at(11, 20) == 0x0000);
+    assert(recorder.events.empty());
+
+    ui.tick(TouchRouter::kHoldMs);  // the hold: all of it
+    Screen full = painted(ui);
+    assert(full.at(50, 11) == kRed && full.at(50, 20) != 0x0000);
+    lift(ui);
+    Screen after = painted(ui);
+    assert(after.at(50, 45) == 0x0000 && after.at(50, 11) == 0x0000);
+    assert(recorder.events.size() == 1 && recorder.events[0].second == Event::held);
+
+    // A finger that moves away from where it started holds nothing.
+    recorder.events.clear();
+    ui.tick(1000);
+    finger(ui, 50, 30);
+    ui.tick(1400);
+    assert(painted(ui).at(50, 45) != 0x0000);
+    finger(ui, 70, 30);
+    assert(painted(ui).at(50, 45) == 0x0000);
+    ui.tick(2000);
+    lift(ui);
+    assert(recorder.events.size() == 1 && recorder.events[0].second == Event::clicked);
+
+    // A tile that does not hold shows nothing.
+    tile.set_holds(false);
+    ui.tick(3000);
+    finger(ui, 50, 30);
+    ui.tick(3500);
+    assert(painted(ui).at(50, 45) == 0x0000);
+    lift(ui);
+}
+
 void test_accent_and_content()
 {
     // Selected, the tile's outline is in its accent, and so is the text on it
@@ -450,6 +514,7 @@ int main()
     test_grid();
     test_content_sizes();
     test_pressable_touch();
+    test_hold_fill();
     test_accent_and_content();
     test_divider_and_bar();
     std::puts("brick_ui_layout_tests: all passed");

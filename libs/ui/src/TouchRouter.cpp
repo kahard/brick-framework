@@ -53,6 +53,7 @@ void TouchRouter::move_(Point point, IEventListener* listener)
         if (dx <= kSlopPixels && dy <= kSlopPixels)
             return;
         Widget* const taker = taker_(*target_, dx >= dy ? DragAxis::horizontal : DragAxis::vertical);
+        target_->holding(0);  // no hold once the finger moves
         if (taker == nullptr)
             phase_ = Phase::sliding;
         else
@@ -75,9 +76,16 @@ void TouchRouter::move_(Point point, IEventListener* listener)
 
 void TouchRouter::tick(std::uint32_t now_ms, IEventListener* listener)
 {
-    if (phase_ != Phase::pressing || held_ || target_ == nullptr || now_ms - pressed_at_ < kHoldMs)
+    if (phase_ != Phase::pressing || held_ || target_ == nullptr)
         return;
+    const std::uint32_t elapsed = now_ms - pressed_at_;
+    if (elapsed < kHoldMs)
+    {
+        target_->holding(static_cast<std::uint16_t>(elapsed * kHoldPermille / kHoldMs));
+        return;
+    }
     held_ = true;
+    target_->holding(kHoldPermille);
     emit_(*target_, target_->hold(), listener);
 }
 
@@ -86,11 +94,14 @@ void TouchRouter::up(IEventListener* listener)
     if (phase_ == Phase::idle)
         return;
     Widget* const target = target_;
+    const Phase   phase  = phase_;
     phase_               = Phase::idle;
     target_              = nullptr;
     if (target == nullptr)
         return;
     const bool inside = target->screen_frame().contains(last_.x, last_.y);
+    if (phase == Phase::pressing)
+        target->holding(0);
     target->set_pressed_(false);
     emit_(*target, target->release(local_(*target, last_), inside), listener);
 }
@@ -98,10 +109,13 @@ void TouchRouter::up(IEventListener* listener)
 void TouchRouter::cancel(IEventListener* listener)
 {
     Widget* const target = target_;
+    const Phase   phase  = phase_;
     phase_               = Phase::idle;
     target_              = nullptr;
     if (target == nullptr)
         return;
+    if (phase == Phase::pressing)
+        target->holding(0);
     target->set_pressed_(false);
     emit_(*target, target->cancel(), listener);
 }

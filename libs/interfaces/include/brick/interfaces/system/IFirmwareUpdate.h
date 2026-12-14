@@ -17,7 +17,8 @@ class IFirmwareUpdate
 public:
     virtual ~IFirmwareUpdate() = default;
 
-    /// Starts an update with an image of size bytes. busy: one runs already;
+    /// Starts an update with an image of size bytes. busy: one runs already,
+    /// or the program in use is new and not confirmed yet (try again later);
     /// no_memory: the image does not fit; not_supported: the device takes none.
     virtual Status begin(std::uint32_t size) = 0;
     /// The next bytes of the image. written says how many were taken: maybe

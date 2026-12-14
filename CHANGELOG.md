@@ -220,6 +220,12 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   zamknięciu i pakiet zamykający (przy nieodczytanych danych RST, wysyłany
   tylko raz) przepadał. Serwer kamer trzymał wtedy połączenie panelu, który
   już nie słuchał, i dalej odtwarzał dla niego źródło.
+- `EspFirmwareUpdate::begin()` zwraca `busy`, gdy program w użyciu jest na
+  próbie (po aktualizacji, przed `confirm()`), jak `NorFirmwareUpdate`.
+  Wcześniej `esp_ota_begin` odmawiał wtedy z
+  `ESP_ERR_OTA_ROLLBACK_INVALID_STATE`, co dawało ogólne `error`, więc
+  aplikacja nie mogła odróżnić „jeszcze nie” od błędu. Kontrakt `busy` w
+  `IFirmwareUpdate` opisuje teraz oba przypadki.
 
 ## [0.3.0] - 2026-12-06
 

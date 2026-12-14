@@ -11,7 +11,9 @@ namespace brick::platform::esp32
 
 Status EspFirmwareUpdate::begin(std::uint32_t size)
 {
-    if (running_)
+    // A program on trial: ESP-IDF takes no new one until it is confirmed
+    // (esp_ota_begin: ESP_ERR_OTA_ROLLBACK_INVALID_STATE).
+    if (running_ || on_trial())
         return Status::busy;
     target_ = esp_ota_get_next_update_partition(nullptr);
     if (target_ == nullptr)

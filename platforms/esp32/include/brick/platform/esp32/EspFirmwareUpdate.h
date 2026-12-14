@@ -23,8 +23,9 @@ namespace brick::platform::esp32
 class EspFirmwareUpdate final : public interfaces::system::IFirmwareUpdate
 {
 public:
-    /// not_supported: no second program slot; no_memory: the image is larger
-    /// than the slot.
+    /// busy: an update runs, or the program in use is on trial (until
+    /// confirm()); not_supported: no second program slot; no_memory: the
+    /// image is larger than the slot.
     Status begin(std::uint32_t size) override;
     /// Takes all of it.
     Status write(const std::uint8_t* data, std::size_t size, std::size_t& written) override;

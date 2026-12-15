@@ -14,6 +14,7 @@ with the data in program memory and brick::ui::Font / brick::ui::Image objects
     size   = 16                       # pixels per em
     weight = 500                      # variable fonts: the wght axis
     chars  = ["ascii", "polish", "marks", "°"]   # sets below, or the characters themselves
+    min_space = 0.25                  # optional: the narrowest space, as a part of the size
 
     [[icon]]                          # an a4 mask drawn in any colour
     name   = "play"
@@ -53,6 +54,7 @@ CHARSETS = {
     "digits": "0123456789",
 }
 DEFAULT_CHARS = ["ascii", "polish", "marks"]
+SPACES = " \u00A0"  # what min_space widens: the space and the no-break space
 FORMATS = ("a4", "a8", "rgb565", "rgb565a8")
 
 
@@ -189,6 +191,14 @@ def set_variation(face: ImageFont.FreeTypeFont, size: int, weight: int | None, p
     face.set_variation_by_axes(values)
 
 
+def min_space_pixels(entry: dict, size: int, path: Path) -> int:
+    """The narrowest space in whole pixels, to the nearest one (a half goes up); 0 without min_space."""
+    share = entry.get("min_space", 0)
+    if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1:
+        raise ManifestError(f"{path}: min_space {share!r}: a part of the size, from 0 to 1")
+    return int(size * share + 0.5)
+
+
 def font_asset(entry: dict, base: Path) -> Asset:
     name = cpp_name(entry["name"])
     path = base / entry["file"]
@@ -202,6 +212,7 @@ def font_asset(entry: dict, base: Path) -> Asset:
     if line_height > 255 or size > 200:
         raise ManifestError(f"{path}: size {size} is too big for one line")
     margin = size
+    min_space = min_space_pixels(entry, size, path)
 
     def render(char: str) -> tuple[Image.Image, int]:
         advance = round(face.getlength(char))
@@ -218,6 +229,8 @@ def font_asset(entry: dict, base: Path) -> Asset:
         if char != " " and mask.tobytes() == missing:
             skipped.append(char)
             continue
+        if char in SPACES:
+            advance = max(advance, min_space)
         box = mask.getbbox()
         if box is None:
             glyphs.append((ord(char), 0, 0, 0, 0, advance, len(data)))

@@ -16,6 +16,7 @@ file   = "fonts/Inter.ttf"               # variable fonts too
 size   = 17
 weight = 600                             # the wght axis; opsz follows the size
 chars  = ["ascii", "polish", "marks"]    # sets or the characters themselves
+min_space = 0.25                         # optional: the narrowest space, a part of the size
 
 [[icon]]                                 # a4 mask, drawn in any colour
 name   = "pause"
@@ -38,6 +39,13 @@ It prints the size of every asset, writes the header only when it changed,
 and names the characters a font lacks. Glyphs and masks have 4 bits per pixel;
 the data is `BRICK_PROGMEM`. SVG files need `resvg-py` and PNG files Pillow,
 both installed by `make setup`. Tests: `python tools/assets/test_brick_ui_assets.py`.
+
+`min_space` is for fonts whose space is narrow: in Plus Jakarta Sans it is
+0.175 of the size, 2 px at 12 and 13 px, and words run together. The space and
+the no-break space become at least `size * min_space` wide, rounded to the
+nearest pixel (0.25 gives 3 px at 12 and 13 px, 4 px at 15 and 17 px). A space
+that is already wider stays, and without the setting the font's own width is
+used. It takes a number from 0 to 1 and adds no data.
 
 ## LVGL fonts
 

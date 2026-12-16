@@ -177,6 +177,11 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   Wypełnienie pojawia się po 30% czasu (180 ms), więc zwykłe stuknięcie
   nie mruga, i rośnie w 24 krokach, czyli kafel rysuje się ponownie
   najwyżej 24 razy na przytrzymanie.
+- `tools/assets/brick_ui_assets.py`: opcjonalne `min_space` czcionki,
+  najmniejsza szerokość spacji (zwykłej i nierozdzielającej) jako część
+  rozmiaru. Spacja w Plus Jakarta Sans ma 0,175 rozmiaru, czyli 2 px przy
+  12 i 13 px, i słowa się zlewały; z `min_space = 0.25` ma tam 3 px, a przy
+  15 i 17 px 4 px zamiast 3. Bez ustawienia wynik jest taki jak dotąd.
 
 ### Changed
 

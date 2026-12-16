@@ -51,6 +51,34 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(codes[0], 0x20)
         self.assertNotIn(0x105, codes)
 
+    def font_advances(self, size: int, extra: str = "") -> tuple[dict[int, int], str]:
+        """The advance of every glyph by its code, and the header."""
+        _, content, _ = tool.generate(self.manifest(
+            f'[[font]]\nname = "body"\nfile = "font.ttf"\nsize = {size}\nchars = ["ascii"]\n{extra}'))
+        glyphs = re.findall(r"\{ \d+, 0x([0-9A-F]{4}), \d+, \d+, -?\d+, -?\d+, (\d+) \},", content)
+        return {int(code, 16): int(advance) for code, advance in glyphs}, content
+
+    def test_min_space_widens_only_the_space(self) -> None:
+        plain, _ = self.font_advances(16)
+        wide, _ = self.font_advances(16, "min_space = 0.5\n")
+        self.assertLess(plain[0x20], 8)
+        self.assertEqual(wide, {**plain, 0x20: 8})
+
+    def test_min_space_rounds_to_the_nearest_pixel(self) -> None:
+        for size, expected in ((13, 7), (15, 8), (17, 9)):  # 6.5, 7.5 and 8.5 px: a half goes up
+            self.assertEqual(self.font_advances(size, "min_space = 0.5\n")[0][0x20], expected)
+        self.assertEqual(self.font_advances(16, "min_space = 0.45\n")[0][0x20], 7)  # 7.2 px
+
+    def test_min_space_keeps_a_wider_space(self) -> None:
+        _, plain = self.font_advances(16)
+        for share in ("0", "0.05"):
+            self.assertEqual(self.font_advances(16, f"min_space = {share}\n")[1], plain)
+
+    def test_min_space_errors(self) -> None:
+        for value in ("-0.1", "1.5", "4", "nan", "true", '"0.25"'):
+            with self.subTest(value), self.assertRaises(tool.ManifestError):
+                self.font_advances(16, f"min_space = {value}\n")
+
     def test_icon_from_svg(self) -> None:
         path = self.manifest('[[icon]]\nname = "line"\nfile = "line.svg"\nsize = 24\nstroke = 4\n')
         _, content, assets = tool.generate(path)

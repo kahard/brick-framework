@@ -20,6 +20,10 @@ Status EspUdpSocket::open(std::uint16_t port)
     socket_ = ::socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (socket_ < 0)
         return Status::no_memory;
+    // lwIP in ESP-IDF is built without IP_SOF_BROADCAST, so broadcasts pass
+    // without the option; it is set for a build that turns the check on.
+    const int on = 1;
+    (void)::setsockopt(socket_, SOL_SOCKET, SO_BROADCAST, &on, sizeof(on));
     sockaddr_in address{};
     address.sin_family      = AF_INET;
     address.sin_port        = htons(port);

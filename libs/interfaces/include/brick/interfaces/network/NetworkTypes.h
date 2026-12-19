@@ -42,6 +42,30 @@ struct IpInfo
     Ipv4Address dns;  ///< first DNS server; unspecified when none was assigned
 };
 
+/// 255.255.255.255: every host of the link the datagram leaves on.
+constexpr Ipv4Address kLimitedBroadcast{ { 255, 255, 255, 255 } };
+
+/// The subnet's broadcast address (192.168.1.255 for 192.168.1.20/24): the
+/// address with every host bit of the netmask set. Unspecified when the
+/// interface has no address.
+constexpr Ipv4Address subnet_broadcast(const IpInfo& info)
+{
+    if (info.address.unspecified())
+        return Ipv4Address{};
+    Ipv4Address broadcast;
+    for (unsigned index = 0; index < 4; ++index)
+        broadcast.octets[index] = static_cast<std::uint8_t>(info.address.octets[index]
+                                                            | static_cast<std::uint8_t>(~info.netmask.octets[index]));
+    return broadcast;
+}
+
+/// Whether address is the limited broadcast or the broadcast of the subnet
+/// of info.
+constexpr bool is_broadcast(const Ipv4Address& address, const IpInfo& info)
+{
+    return address == kLimitedBroadcast || (!info.address.unspecified() && address == subnet_broadcast(info));
+}
+
 /// Hardware (MAC) address, first transmitted octet first.
 struct MacAddress
 {

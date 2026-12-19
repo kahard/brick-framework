@@ -369,7 +369,16 @@ void PcTcpListener::close()
 Status PcUdpSocket::open(std::uint16_t port)
 {
     close();
-    return bind_socket(SOCK_DGRAM, port, lan_, socket_);
+    if (const Status status = bind_socket(SOCK_DGRAM, port, lan_, socket_); !is_ok(status))
+        return status;
+    // Linux and Windows refuse a datagram to a broadcast address without it.
+    const int on = 1;
+    if (::setsockopt(to_handle(socket_), SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof(on)) != 0)
+    {
+        close();
+        return Status::error;
+    }
+    return Status::ok;
 }
 
 Status PcUdpSocket::receive_from(std::uint8_t* data, std::size_t capacity, std::size_t& received,

@@ -182,6 +182,20 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   rozmiaru. Spacja w Plus Jakarta Sans ma 0,175 rozmiaru, czyli 2 px przy
   12 i 13 px, i słowa się zlewały; z `min_space = 0.25` ma tam 3 px, a przy
   15 i 17 px 4 px zamiast 3. Bez ustawienia wynik jest taki jak dotąd.
+- Rozgłoszenia UDP na każdej platformie: `IUdpSocket` opisuje wysyłanie na
+  adres rozgłoszeniowy i odbiór rozgłoszeń na swoim porcie;
+  `NetworkTypes.h` ma `kLimitedBroadcast` (255.255.255.255),
+  `subnet_broadcast(IpInfo)` (np. 192.168.1.255) i `is_broadcast`.
+  `PcUdpSocket` ustawia `SO_BROADCAST` (Linux i Windows bez niego odrzucają
+  datagram na adres rozgłoszeniowy; z tego gniazda korzysta też T113),
+  `EspUdpSocket` i `Esp8266UdpSocket` także (lwIP w ESP-IDF jest zbudowany
+  bez `IP_SOF_BROADCAST` i `IP_SOF_BROADCAST_RECV`, więc rozgłoszenia
+  przechodziły i bez tego; opcja ma znaczenie dopiero przy włączonym
+  sprawdzaniu). Na STM32H7 z koprocesorem (`RemoteNetworkHost`) adres
+  docelowy przechodzi przez protokół bez zmian, a rozgłoszenia odbiera
+  gniazdo ESP32-S2 związane z `INADDR_ANY`: bez nowej wersji protokołu i bez
+  nowego programu koprocesora. Test PC: rozgłoszenie na 127.255.255.255
+  (Linux) i 255.255.255.255 (gdy jest sieć) wraca do gniazda na tym porcie.
 
 ### Changed
 

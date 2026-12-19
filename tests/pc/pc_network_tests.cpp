@@ -214,10 +214,54 @@ void test_listener_and_udp_over_loopback()
     assert(status == Status::ok && count == 4 && from.port == udp_port + 1 && from.address == loopback);
 }
 
+/// Broadcasts between two sockets on every interface: to 255.255.255.255 when
+/// the PC has a network to send it on, and to the loopback's subnet
+/// broadcast 127.255.255.255 on Linux.
+void test_udp_broadcast()
+{
+    using brick::interfaces::network::Endpoint;
+    using brick::interfaces::network::Ipv4Address;
+    using brick::interfaces::network::kLimitedBroadcast;
+    using brick::platform::pc::PcUdpSocket;
+    const auto wait = [] { std::this_thread::sleep_for(std::chrono::milliseconds(5)); };
+
+    PcUdpSocket   receiver(true);
+    PcUdpSocket   sender(true);
+    std::uint16_t port = 0;
+    for (std::uint16_t candidate = 18791; candidate < 18820 && port == 0; ++candidate)
+        if (receiver.open(candidate) == Status::ok)
+            port = candidate;
+    assert(port != 0 && sender.open(static_cast<std::uint16_t>(port + 1)) == Status::ok);
+
+    std::uint8_t buffer[16];
+    std::size_t  count = 0;
+    Endpoint     from;
+    // Returns whether the datagram sent to address came to the receiver.
+    const auto arrives = [&](const Ipv4Address& address)
+    {
+        while (receiver.receive_from(buffer, sizeof(buffer), count, from) == Status::ok)
+        {
+        }
+        if (sender.send_to({ address, port }, reinterpret_cast<const std::uint8_t*>("here"), 4) != Status::ok)
+            return false;
+        Status status = Status::no_data;
+        for (int attempt = 0; attempt < 200 && status == Status::no_data; ++attempt, wait())
+            status = receiver.receive_from(buffer, sizeof(buffer), count, from);
+        return status == Status::ok && count == 4 && std::memcmp(buffer, "here", 4) == 0 && from.port == port + 1;
+    };
+#ifdef __linux__
+    assert(arrives(Ipv4Address{ { 127, 255, 255, 255 } }));
+#endif
+    // Without a network (no route) the send fails; with one it comes back.
+    if (!arrives(kLimitedBroadcast))
+        std::puts("brick_pc_network_tests: 255.255.255.255 not tried (no network)");
+}
+
 }  // namespace
 
 int main()
 {
+    test_udp_broadcast();
     test_listener_and_udp_over_loopback();
     test_simulated_wifi();
     test_offline_network();

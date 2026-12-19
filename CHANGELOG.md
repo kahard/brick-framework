@@ -196,6 +196,21 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   gniazdo ESP32-S2 związane z `INADDR_ANY`: bez nowej wersji protokołu i bez
   nowego programu koprocesora. Test PC: rozgłoszenie na 127.255.255.255
   (Linux) i 255.255.255.255 (gdy jest sieć) wraca do gniazda na tym porcie.
+- `HttpServer`: odpowiedź podawana kawałkami. `IHttpBodySource` daje
+  kolejne kawałki treści na żądanie serwera (`next()`: wskaźnik i rozmiar,
+  bez kopiowania; `no_data`, gdy jeszcze nic nie ma), po buforze odpowiedzi
+  i bajtach z `attach()`; `finish()` mówi, jak odpowiedź się skończyła
+  (wysłana, limit czasu `kRequestTimeoutMs` bez postępu, klient odszedł,
+  serwer zatrzymany albo błąd źródła), raz na każde `HttpResponse::stream()`.
+  `HttpResponse::bytes()` wpisuje dane binarne (np. nagłówek pliku BMP) do
+  bufora. Pierwszy użytkownik: zrzut ekranu paneli brick-home
+  (`GET /api/screenshot`, kahard/brick-home#37); przyda się też dla logu i
+  zmniejszonego zrzutu. `FakeTcpSocket` ma `send_budget` (wolny klient).
+- `brick::ui::FrameBufferOutput::hold(index)` / `release()`: bufor ramki
+  zostaje taki, jaki jest (np. wysyłany zrzut ekranu): `flush()`, który
+  miałby w nim rysować, nic nie rysuje i zostawia zmiany na później. Przy
+  dwóch buforach ekran dostaje jeszcze jedną klatkę, przy trzech dwie, przy
+  jednym stoi; jak długo, decyduje wywołujący.
 
 ### Changed
 

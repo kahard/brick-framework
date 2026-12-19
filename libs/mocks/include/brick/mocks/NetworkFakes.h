@@ -248,11 +248,14 @@ private:
 class FakeTcpSocket final : public brick::interfaces::network::ITcpSocket
 {
 public:
-    Status                               connect_result = Status::ok;
-    int                                  connect_polls  = 0;
-    std::string                          response;
-    std::size_t                          chunk_size = 16;
-    std::size_t                          send_limit = 1024;  ///< bytes accepted per send()
+    Status      connect_result = Status::ok;
+    int         connect_polls  = 0;
+    std::string response;
+    std::size_t chunk_size = 16;
+    std::size_t send_limit = 1024;  ///< bytes accepted per send()
+    /// Bytes accepted in all before send() says busy (a slow client); the
+    /// test gives more as it goes.
+    std::size_t                          send_budget = static_cast<std::size_t>(-1);
     std::string                          sent;
     brick::interfaces::network::Endpoint remote;
     int                                  closes = 0;
@@ -292,6 +295,10 @@ public:
         if (state_ != State::connected)
             return Status::not_ready;
         count = size < send_limit ? size : send_limit;
+        count = count < send_budget ? count : send_budget;
+        if (count == 0 && size > 0 && send_budget == 0)
+            return Status::busy;
+        send_budget -= count;
         sent.append(reinterpret_cast<const char*>(data), count);
         return Status::ok;
     }

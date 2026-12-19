@@ -35,10 +35,13 @@ struct HttpRequest
     std::size_t body_size = 0;
 };
 
+class IHttpBodySource;
+
 /// A response written into a fixed buffer: the status line and headers
 /// first, then the body. The connection closes after it (no Content-Length
 /// needed). Text that does not fit is cut; truncated() tells. The body may
-/// end with bytes kept elsewhere (attach()), e.g. a page in flash.
+/// end with bytes kept elsewhere (attach()), e.g. a page in flash, and then
+/// with what an IHttpBodySource gives piece by piece (stream()).
 class HttpResponse final
 {
 public:
@@ -56,11 +59,19 @@ public:
     /// The text with &, <, >, " and ' as HTML entities, for user data.
     HttpResponse& escaped(const char* text);
     HttpResponse& number(long value);
+    /// size bytes of the body as they are, zero bytes too (a file's header).
+    HttpResponse& bytes(const void* data, std::size_t size);
     /// The rest of the body: size bytes sent from where they lie, without
     /// being copied, so they must stay there until the response is sent
     /// (flash, a buffer of the handler). Nothing can follow them (what does
     /// is not written: truncated()).
     HttpResponse& attach(const void* data, std::size_t size);
+    /// The end of the body comes from source, after the buffer and the
+    /// attached bytes, a piece at a time while the server sends: a body
+    /// larger than any buffer, or one made as it goes (rows of a picture).
+    /// The server calls source.finish() when the response has ended, also
+    /// when it never went out. Nothing can follow it (truncated()).
+    HttpResponse& stream(IHttpBodySource& source);
     /// Ends the headers when no body follows; HttpServer calls it after the
     /// handler.
     void end();
@@ -69,6 +80,7 @@ public:
     std::size_t         size() const { return size_; }
     const std::uint8_t* attached() const { return attached_; }
     std::size_t         attached_size() const { return attached_size_; }
+    IHttpBodySource*    source() const { return source_; }
     bool                started() const { return started_; }
     bool                truncated() const { return truncated_; }
 
@@ -82,6 +94,7 @@ private:
     std::size_t         size_          = 0;
     const std::uint8_t* attached_      = nullptr;
     std::size_t         attached_size_ = 0;
+    IHttpBodySource*    source_        = nullptr;
     bool                started_       = false;
     bool                headers_open_  = false;  ///< after start(), before the body
     bool                truncated_     = false;
@@ -104,6 +117,27 @@ public:
     /// stopped; otherwise what take() returned. Fill in the answer: without
     /// one the client gets 200, 408 or 400.
     virtual void finish(Status outcome, HttpResponse& response) = 0;
+};
+
+/// Gives the end of a response's body piece by piece, while HttpServer sends
+/// it (HttpResponse::stream()): a frame buffer row by row, a log, a picture
+/// made smaller as it goes. Nothing is copied into the server's buffers.
+class IHttpBodySource
+{
+public:
+    virtual ~IHttpBodySource() = default;
+
+    /// The next piece of the body: size bytes at data, which stay there
+    /// until the next call or finish(). ok with size 0: the body has ended;
+    /// no_data: nothing yet, come again (for at most
+    /// HttpServer::kRequestTimeoutMs); another status ends the response
+    /// where it is (the connection closes).
+    virtual Status next(const std::uint8_t*& data, std::size_t& size) = 0;
+    /// The response has ended: ok, all of it was sent; timeout, the client
+    /// took nothing (or next() gave nothing) for HttpServer::kRequestTimeoutMs;
+    /// not_ready, the client went away or the server stopped; otherwise what
+    /// next() returned. Called once for each stream().
+    virtual void finish(Status outcome) = 0;
 };
 
 /// What a server answers; called from HttpServer::update().
@@ -131,12 +165,14 @@ bool http_form_value(const char* form, const char* name, char* value, std::size_
 /// connection at a time, a request of up to the request buffer (headers and
 /// body), a response built whole in the response buffer and sent while
 /// update() runs. A larger body goes to the handler's IHttpBodySink, a
-/// buffer at a time. It never blocks; other connections wait in the listener.
+/// buffer at a time; a larger answer comes from an IHttpBodySource, a piece
+/// at a time. It never blocks; other connections wait in the listener.
 class HttpServer final
 {
 public:
     /// A client that sends its request slower than this is dropped, and so is
-    /// one whose body an IHttpBodySink takes no more of for this long.
+    /// one whose body an IHttpBodySink takes no more of for this long, or one
+    /// that takes no more of the answer.
     static constexpr std::uint32_t kRequestTimeoutMs = 5000;
 
     HttpServer(interfaces::network::ITcpListener& listener, interfaces::time::ITimeProvider& time,
@@ -169,12 +205,16 @@ private:
     /// The request with sink_ has ended: its answer goes out.
     void end_stream_(Status outcome);
     void send_();
+    /// The next bytes to send from the source: false when there are none
+    /// now (the response may have ended: state_).
+    bool next_piece_();
     /// What the response says goes out next.
     void answer_(HttpResponse& response);
     /// true once the whole request is in the buffer; answers errors itself.
     bool complete_request_(HttpRequest& request);
     void answer_error_(std::uint16_t status);
-    void finish_();
+    /// Closes the connection; a source hears outcome.
+    void finish_(Status outcome = Status::ok);
 
     interfaces::network::ITcpListener& listener_;
     interfaces::logging::ILogger&      logger_;
@@ -186,6 +226,9 @@ private:
     std::size_t                        response_capacity_;
     const std::uint8_t*                attached_      = nullptr;  ///< the response's body after the buffer
     std::size_t                        attached_size_ = 0;
+    IHttpBodySource*                   source_        = nullptr;  ///< the rest of the response's body
+    const std::uint8_t*                piece_         = nullptr;  ///< of source_, not sent yet
+    std::size_t                        piece_size_    = 0;
     interfaces::network::ITcpSocket*   client_        = nullptr;
     IHttpBodySink*                     sink_          = nullptr;
     std::size_t                        body_left_     = 0;  ///< bytes of the body still to read

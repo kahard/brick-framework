@@ -113,6 +113,20 @@ response.start(200, "text/html; charset=utf-8").header("Content-Encoding", "gzip
 response.attach(kEditorPage, sizeof(kEditorPage));  // in flash, sent as it is
 ```
 
+An answer larger than any buffer, or one made as it goes, comes from an
+`IHttpBodySource` (`HttpResponse::stream()`): after the buffer and the
+attached bytes the server asks it for the next piece each time the last one
+has gone out (`next()`: a pointer and a size, nothing copied; `no_data`
+means come again), and tells it how the answer ended (`finish()`: sent,
+timeout, client gone, server stopped), so that it can hand back what it held.
+`bytes()` writes binary data (a file's header) into the buffer. A screenshot
+goes out this way: the BMP header in the buffer, then the frame buffer on the
+screen, whole or row by row.
+
+```cpp
+response.start(200, "image/bmp").bytes(header, header_size).stream(screenshot);
+```
+
 `WifiSetupPortal` is a device's Wi-Fi setup page. It serves, through
 `HttpServer` (one connection at a time, request and response in fixed
 buffers, never blocking), a page that lists the networks of the last scan and

@@ -232,6 +232,153 @@ void test_http_server_sends_attached_bodies()
     assert(client.closes == 1 && !server.busy() && server.served() == 1);
 }
 
+/// Answers with a binary header in the buffer and rows from a source, as a
+/// screenshot does; counts the source's calls and how it ended.
+class StreamHandler final : public brick::core::network::IHttpHandler, public brick::core::network::IHttpBodySource
+{
+public:
+    std::uint8_t row[100]{};
+    int          rows      = 9;  ///< pieces to give
+    int          given     = 0;
+    int          idle      = 0;  ///< no_data answers before each piece
+    int          waited    = 0;
+    int          finishes  = 0;
+    Status       outcome   = Status::error;
+    Status       fail_with = Status::ok;  ///< returned instead of the 5th piece
+
+    StreamHandler()
+    {
+        for (std::size_t index = 0; index < sizeof(row); ++index)
+            row[index] = static_cast<std::uint8_t>(index * 3);
+    }
+
+    void handle(const HttpRequest&, HttpResponse& response) override
+    {
+        const std::uint8_t head[4] = { 'B', 0, 'M', 0 };
+        response.start(200, "image/bmp").bytes(head, sizeof(head)).stream(*this);
+        response.text("more");  // nothing goes after the source
+        assert(response.truncated());
+    }
+
+    Status next(const std::uint8_t*& data, std::size_t& size) override
+    {
+        if (waited < idle)
+        {
+            ++waited;
+            return Status::no_data;
+        }
+        waited = 0;
+        if (given == 4 && fail_with != Status::ok)
+            return fail_with;
+        size = 0;
+        if (given == rows)
+            return Status::ok;
+        ++given;
+        data = row;
+        size = sizeof(row);
+        return Status::ok;
+    }
+
+    void finish(Status ending) override
+    {
+        ++finishes;
+        outcome = ending;
+    }
+};
+
+struct StreamRig
+{
+    FakeClock       clock;
+    RecordingLogger logger;
+    FakeTcpListener listener;
+    StreamHandler   handler;
+    char            request[256]{};
+    char            response[128]{};
+    HttpServer      server{ listener, clock, logger, handler, request, sizeof(request), response, sizeof(response) };
+
+    void serve(FakeTcpSocket& client, int updates)
+    {
+        client.response  = "GET /shot HTTP/1.1\r\n\r\n";
+        client.stay_open = true;
+        listener.incoming.push_back(&client);
+        for (int index = 0; index < updates; ++index)
+        {
+            clock.now += 1;
+            server.update();
+        }
+    }
+};
+
+void test_http_server_streams_bodies_from_a_source()
+{
+    // Pieces larger than one send, a source that is not always ready.
+    StreamRig rig;
+    assert(rig.server.start(80) == Status::ok);
+    rig.handler.idle = 1;
+    FakeTcpSocket client;
+    client.send_limit = 64;
+    rig.serve(client, 200);
+    const std::size_t body = client.sent.find("\r\n\r\n") + 4;
+    assert(starts_with(client.sent, "HTTP/1.1 200 OK\r\nContent-Type: image/bmp\r\n"));
+    assert(client.sent.size() - body == 4 + 9 * sizeof(rig.handler.row));
+    assert(std::memcmp(client.sent.data() + body, "B\0M\0", 4) == 0);
+    for (int index = 0; index < 9; ++index)
+        assert(std::memcmp(client.sent.data() + body + 4 + index * sizeof(rig.handler.row), rig.handler.row,
+                           sizeof(rig.handler.row))
+               == 0);
+    assert(rig.handler.finishes == 1 && rig.handler.outcome == Status::ok);
+    assert(client.closes == 1 && !rig.server.busy() && rig.server.served() == 1);
+
+    // A source that fails part way: the connection closes, the source hears it.
+    StreamRig failing;
+    assert(failing.server.start(80) == Status::ok);
+    failing.handler.fail_with = Status::error;
+    FakeTcpSocket cut;
+    failing.serve(cut, 50);
+    assert(failing.handler.finishes == 1 && failing.handler.outcome == Status::error);
+    assert(cut.closes == 1 && !failing.server.busy());
+
+    // A client that takes nothing more: dropped after the timeout.
+    StreamRig stalled;
+    assert(stalled.server.start(80) == Status::ok);
+    FakeTcpSocket slow;
+    slow.send_limit = 0;
+    stalled.serve(slow, 20);
+    assert(stalled.handler.finishes == 0 && stalled.server.busy());
+    stalled.clock.now += HttpServer::kRequestTimeoutMs;
+    stalled.server.update();
+    assert(stalled.handler.finishes == 1 && stalled.handler.outcome == Status::timeout && slow.closes == 1);
+
+    // A source that never has anything: the same.
+    StreamRig idle;
+    assert(idle.server.start(80) == Status::ok);
+    idle.handler.idle = 1000000;
+    FakeTcpSocket waiting;
+    idle.serve(waiting, 20);
+    idle.clock.now += HttpServer::kRequestTimeoutMs;
+    idle.server.update();
+    assert(idle.handler.finishes == 1 && idle.handler.outcome == Status::timeout);
+
+    // A server stopped in the middle tells the source.
+    StreamRig stopped;
+    assert(stopped.server.start(80) == Status::ok);
+    FakeTcpSocket halted;
+    halted.send_limit = 0;
+    stopped.serve(halted, 5);
+    stopped.server.stop();
+    assert(stopped.handler.finishes == 1 && stopped.handler.outcome == Status::not_ready && halted.closes == 1);
+
+    // The client goes away: the source hears not_ready.
+    StreamRig gone;
+    assert(gone.server.start(80) == Status::ok);
+    FakeTcpSocket leaving;
+    leaving.send_limit = 0;
+    gone.serve(leaving, 5);
+    leaving.close();
+    gone.server.update();
+    assert(gone.handler.finishes == 1 && gone.handler.outcome == Status::not_ready);
+}
+
 void test_http_server_rejects_large_requests()
 {
     ServerRig     rig;
@@ -777,6 +924,7 @@ int main()
     test_http_response();
     test_http_server_answers_get_and_post();
     test_http_server_sends_attached_bodies();
+    test_http_server_streams_bodies_from_a_source();
     test_http_server_rejects_large_requests();
     test_http_server_streams_large_bodies();
     test_http_server_body_sink_endings();

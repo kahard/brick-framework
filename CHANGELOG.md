@@ -182,6 +182,35 @@ Wszystkie istotne zmiany w BRICK Framework są opisane w tym pliku.
   rozmiaru. Spacja w Plus Jakarta Sans ma 0,175 rozmiaru, czyli 2 px przy
   12 i 13 px, i słowa się zlewały; z `min_space = 0.25` ma tam 3 px, a przy
   15 i 17 px 4 px zamiast 3. Bez ustawienia wynik jest taki jak dotąd.
+- Rozgłoszenia UDP na każdej platformie: `IUdpSocket` opisuje wysyłanie na
+  adres rozgłoszeniowy i odbiór rozgłoszeń na swoim porcie;
+  `NetworkTypes.h` ma `kLimitedBroadcast` (255.255.255.255),
+  `subnet_broadcast(IpInfo)` (np. 192.168.1.255) i `is_broadcast`.
+  `PcUdpSocket` ustawia `SO_BROADCAST` (Linux i Windows bez niego odrzucają
+  datagram na adres rozgłoszeniowy; z tego gniazda korzysta też T113),
+  `EspUdpSocket` i `Esp8266UdpSocket` także (lwIP w ESP-IDF jest zbudowany
+  bez `IP_SOF_BROADCAST` i `IP_SOF_BROADCAST_RECV`, więc rozgłoszenia
+  przechodziły i bez tego; opcja ma znaczenie dopiero przy włączonym
+  sprawdzaniu). Na STM32H7 z koprocesorem (`RemoteNetworkHost`) adres
+  docelowy przechodzi przez protokół bez zmian, a rozgłoszenia odbiera
+  gniazdo ESP32-S2 związane z `INADDR_ANY`: bez nowej wersji protokołu i bez
+  nowego programu koprocesora. Test PC: rozgłoszenie na 127.255.255.255
+  (Linux) i 255.255.255.255 (gdy jest sieć) wraca do gniazda na tym porcie.
+- `HttpServer`: odpowiedź podawana kawałkami. `IHttpBodySource` daje
+  kolejne kawałki treści na żądanie serwera (`next()`: wskaźnik i rozmiar,
+  bez kopiowania; `no_data`, gdy jeszcze nic nie ma), po buforze odpowiedzi
+  i bajtach z `attach()`; `finish()` mówi, jak odpowiedź się skończyła
+  (wysłana, limit czasu `kRequestTimeoutMs` bez postępu, klient odszedł,
+  serwer zatrzymany albo błąd źródła), raz na każde `HttpResponse::stream()`.
+  `HttpResponse::bytes()` wpisuje dane binarne (np. nagłówek pliku BMP) do
+  bufora. Pierwszy użytkownik: zrzut ekranu paneli brick-home
+  (`GET /api/screenshot`, kahard/brick-home#37); przyda się też dla logu i
+  zmniejszonego zrzutu. `FakeTcpSocket` ma `send_budget` (wolny klient).
+- `brick::ui::FrameBufferOutput::hold(index)` / `release()`: bufor ramki
+  zostaje taki, jaki jest (np. wysyłany zrzut ekranu): `flush()`, który
+  miałby w nim rysować, nic nie rysuje i zostawia zmiany na później. Przy
+  dwóch buforach ekran dostaje jeszcze jedną klatkę, przy trzech dwie, przy
+  jednym stoi; jak długo, decyduje wywołujący.
 
 ### Changed
 

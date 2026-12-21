@@ -30,6 +30,9 @@ Status FrameBufferOutput::flush(Ui& ui, std::uint32_t timeout_ms)
     // with the next change.
     if (started_ && ui.dirty().empty())
         return Status::ok;
+    // A held buffer is not drawn into: what changed waits in the Ui.
+    if (holding_ && (count == 1 ? 0U : (shown_ + 1U) % count) == held_)
+        return Status::ok;
     if (!started_)
     {
         // What the buffers hold is unknown: all of each is drawn once.
@@ -86,6 +89,8 @@ Status FrameBufferOutput::wait_for_buffer(std::uint32_t timeout_ms)
     const std::size_t count = frames_.frame_buffer_count() < kMaxBuffers ? frames_.frame_buffer_count() : kMaxBuffers;
     if (count < 2 || !flipped_ || (shown_ + 1U) % count != before_)
         return Status::ok;
+    if (holding_ && (shown_ + 1U) % count == held_)
+        return Status::ok;  // nothing is drawn into it meanwhile
     const Status waited = display_.wait_for_vsync(timeout_ms);
     if (!is_ok(waited) && waited != Status::not_supported)
         return waited;

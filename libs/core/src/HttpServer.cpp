@@ -122,7 +122,7 @@ void HttpResponse::end()
 
 bool HttpResponse::body_()
 {
-    if (attached_size_ > 0)
+    if (attached_size_ > 0 || source_ != nullptr)
     {
         truncated_ = true;  // nothing goes after the attached bytes
         return false;
@@ -137,6 +137,25 @@ HttpResponse& HttpResponse::attach(const void* data, std::size_t size)
         return *this;
     attached_      = static_cast<const std::uint8_t*>(data);
     attached_size_ = data != nullptr ? size : 0;
+    return *this;
+}
+
+HttpResponse& HttpResponse::stream(IHttpBodySource& source)
+{
+    if (source_ != nullptr)
+    {
+        truncated_ = true;
+        return *this;
+    }
+    end();
+    source_ = &source;
+    return *this;
+}
+
+HttpResponse& HttpResponse::bytes(const void* data, std::size_t size)
+{
+    if (body_())
+        append_(static_cast<const char*>(data), size);
     return *this;
 }
 
@@ -280,9 +299,8 @@ void HttpServer::stop()
         sink_ = nullptr;
     }
     if (client_ != nullptr)
-        client_->close();
-    client_ = nullptr;
-    state_  = State::idle;
+        finish_(Status::not_ready);
+    state_ = State::idle;
     if (running_)
         listener_.close();
     running_ = false;
@@ -526,6 +544,9 @@ void HttpServer::answer_(HttpResponse& response)
     response_size_ = response.size();
     attached_      = response.attached();
     attached_size_ = response.attached_size();
+    source_        = response.source();
+    piece_         = nullptr;
+    piece_size_    = 0;
     sent_          = 0;
     state_         = State::sending;
     timer_.start(kRequestTimeoutMs);
@@ -534,35 +555,95 @@ void HttpServer::answer_(HttpResponse& response)
 void HttpServer::send_()
 {
     const std::size_t total = response_size_ + attached_size_;
-    while (sent_ < total)
+    for (;;)
     {
-        // The buffer first, then the attached bytes.
-        const bool          in_buffer = sent_ < response_size_;
-        const std::uint8_t* from =
-            in_buffer ? reinterpret_cast<const std::uint8_t*>(response_ + sent_) : attached_ + (sent_ - response_size_);
-        const std::size_t left   = in_buffer ? response_size_ - sent_ : total - sent_;
-        std::size_t       count  = 0;
-        const Status      status = client_->send(from, left, count);
+        // The buffer first, then the attached bytes, then the source's pieces.
+        const std::uint8_t* from = nullptr;
+        std::size_t         left = 0;
+        if (sent_ < response_size_)
+        {
+            from = reinterpret_cast<const std::uint8_t*>(response_ + sent_);
+            left = response_size_ - sent_;
+        }
+        else if (sent_ < total)
+        {
+            from = attached_ + (sent_ - response_size_);
+            left = total - sent_;
+        }
+        else if (source_ == nullptr)
+        {
+            finish_();
+            return;
+        }
+        else
+        {
+            if (piece_size_ == 0 && !next_piece_())
+                return;
+            from = piece_;
+            left = piece_size_;
+        }
+        std::size_t  count  = 0;
+        const Status status = client_->send(from, left, count);
         if (is_ok(status) && count > 0)
         {
-            sent_ += count;
+            count = count < left ? count : left;
+            if (sent_ < total)
+            {
+                sent_ += count;
+            }
+            else
+            {
+                piece_ += count;
+                piece_size_ -= count;
+            }
             timer_.start(kRequestTimeoutMs);
             continue;
         }
         if ((status == Status::busy || is_ok(status)) && !timer_.expired())
             return;
-        break;
+        finish_(is_ok(status) || status == Status::busy ? Status::timeout : Status::not_ready);
+        return;
     }
-    finish_();
 }
 
-void HttpServer::finish_()
+bool HttpServer::next_piece_()
+{
+    const std::uint8_t* data   = nullptr;
+    std::size_t         size   = 0;
+    const Status        status = source_->next(data, size);
+    if (status == Status::no_data)
+    {
+        if (timer_.expired())
+            finish_(Status::timeout);
+        return false;
+    }
+    if (!is_ok(status) || size == 0 || data == nullptr)
+    {
+        finish_(is_ok(status) ? Status::ok : status);
+        return false;
+    }
+    piece_      = data;
+    piece_size_ = size;
+    return true;
+}
+
+void HttpServer::finish_(Status outcome)
 {
     client_->close();
     client_        = nullptr;
     attached_      = nullptr;
     attached_size_ = 0;
+    piece_         = nullptr;
+    piece_size_    = 0;
     state_         = State::idle;
+    if (source_ != nullptr)
+    {
+        IHttpBodySource* const source = source_;
+        source_                       = nullptr;
+        if (!is_ok(outcome))
+            logger_.warning(kTag, "Response body ended: %s", to_string(outcome));
+        source->finish(outcome);
+    }
 }
 
 }  // namespace brick::core::network

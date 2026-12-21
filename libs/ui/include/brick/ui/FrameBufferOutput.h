@@ -55,6 +55,20 @@ public:
     /// The buffer on the screen.
     std::uint8_t shown() const { return shown_; }
 
+    /// Keeps buffer index as it is, e.g. the one on the screen while a
+    /// screenshot of it is sent: a flush that would draw into it draws
+    /// nothing and keeps what changed for later, until release(). With two
+    /// buffers the screen still takes one more frame, with three two; with
+    /// one it stops changing. The caller limits how long it holds.
+    void hold(std::uint8_t index)
+    {
+        held_    = index;
+        holding_ = true;
+    }
+    void         release() { holding_ = false; }
+    bool         holding() const { return holding_; }
+    std::uint8_t held() const { return held_; }
+
     /// Something else drew into the buffers (a video player) and left
     /// `shown` on the screen: the next flush draws all of the screen again,
     /// into another buffer once the display shows that one, and each other
@@ -81,6 +95,8 @@ private:
     std::uint8_t                                     before_       = 0;  ///< shown until the last flush
     bool                                             started_      = false;
     bool                                             flipped_      = false;
+    bool                                             holding_      = false;
+    std::uint8_t                                     held_         = 0;  ///< kept as it is while holding_
 };
 
 }  // namespace brick::ui

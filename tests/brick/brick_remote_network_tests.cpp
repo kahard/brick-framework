@@ -396,6 +396,16 @@ void test_listener_and_udp()
     assert(udp.send_to(phone, answer, sizeof(answer)) == Status::ok);
     bench.run(5);
     assert(bench.udp.sent.size() == 1 && bench.udp.sent[0].second.size() == 2);
+
+    // A broadcast goes to the co-processor's socket with its address as it is.
+    const Endpoint everyone{ brick::interfaces::network::kLimitedBroadcast, 47800 };
+    assert(udp.send_to(everyone, answer, sizeof(answer)) == Status::ok);
+    const Endpoint subnet{ { { 192, 168, 4, 255 } }, 47800 };
+    assert(udp.send_to(subnet, answer, sizeof(answer)) == Status::ok);
+    bench.run(5);
+    assert(bench.udp.sent.size() == 3);
+    assert(bench.udp.sent[1].first.address == everyone.address && bench.udp.sent[1].first.port == 47800);
+    assert(bench.udp.sent[2].first.address == subnet.address);
 }
 
 void test_device_restart()

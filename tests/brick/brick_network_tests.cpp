@@ -59,6 +59,30 @@ void test_ipv4_text()
     assert(std::strcmp(mac, "24:0A:C4:01:BE:EF") == 0);
 }
 
+void test_broadcast_addresses()
+{
+    using brick::interfaces::network::IpInfo;
+    using brick::interfaces::network::Ipv4Address;
+    using brick::interfaces::network::is_broadcast;
+    using brick::interfaces::network::kLimitedBroadcast;
+    using brick::interfaces::network::subnet_broadcast;
+    IpInfo home;
+    home.address = Ipv4Address{ { 192, 168, 1, 20 } };
+    home.netmask = Ipv4Address{ { 255, 255, 255, 0 } };
+    assert((subnet_broadcast(home) == Ipv4Address{ { 192, 168, 1, 255 } }));
+    IpInfo wide;
+    wide.address = Ipv4Address{ { 10, 1, 130, 7 } };
+    wide.netmask = Ipv4Address{ { 255, 255, 240, 0 } };
+    assert((subnet_broadcast(wide) == Ipv4Address{ { 10, 1, 143, 255 } }));
+    assert(subnet_broadcast(IpInfo{}).unspecified());
+    assert(is_broadcast(kLimitedBroadcast, IpInfo{}));
+    assert(is_broadcast(Ipv4Address{ { 192, 168, 1, 255 } }, home));
+    assert(!is_broadcast(Ipv4Address{ { 192, 168, 1, 255 } }, wide));
+    assert(!is_broadcast(home.address, home));
+    static_assert(subnet_broadcast(IpInfo{ { { 192, 168, 4, 1 } }, { { 255, 255, 255, 0 } }, {}, {} }).octets[3]
+                  == 255);
+}
+
 void test_wifi_config_check()
 {
     using brick::core::network::check_access_point;
@@ -418,6 +442,7 @@ void test_http_probe_failures()
 
 int main()
 {
+    test_broadcast_addresses();
     test_ipv4_text();
     test_wifi_config_check();
     test_wifi_network_choice();

@@ -123,7 +123,8 @@ private:
 };
 
 /// IUdpSocket over a non-blocking socket, on 127.0.0.1 only (lan: on every
-/// interface).
+/// interface). It may send to broadcast addresses (SO_BROADCAST); with lan
+/// it receives the broadcasts of the network on its port.
 class PcUdpSocket final : public brick::interfaces::network::IUdpSocket
 {
 public:

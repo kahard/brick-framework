@@ -10,7 +10,10 @@ namespace brick::interfaces::network
 {
 
 /// UDP socket that never blocks, bound to a local port on every interface,
-/// for a small server such as a DNS for a setup hotspot.
+/// for a small server such as a DNS for a setup hotspot. It may send to a
+/// broadcast address (kLimitedBroadcast or subnet_broadcast() from
+/// NetworkTypes.h) and receives the broadcasts that reach its port; a
+/// datagram it broadcasts may come back to it.
 class IUdpSocket
 {
 public:

@@ -1070,6 +1070,33 @@ void test_frame_buffer_output()
         assert(display.presents.size() == 1 && display.vsyncs == 0);
         assert(display.frames[0] == reference(scene.ui).pixels);
     }
+    // A held buffer (a screenshot of it on its way) is not drawn into: the
+    // changes wait until it is released.
+    for (const std::uint8_t count : { std::uint8_t{ 1 }, std::uint8_t{ 2 }, std::uint8_t{ 3 } })
+    {
+        Scene             scene;
+        FakeDisplay       display(count, false);
+        FrameBufferOutput output(display, display);
+        assert(output.flush(scene.ui, 100) == brick::Status::ok);
+        const std::uint8_t held = output.shown();
+        const auto         kept = display.frames[held];
+        output.hold(held);
+        assert(output.holding() && output.held() == held);
+        std::size_t drawn = 0;  // frames shown while held
+        for (int round = 0; round < 5; ++round)
+        {
+            const auto presents = display.presents.size();
+            scene.slider.set_value(static_cast<std::uint16_t>(10 + round * 7));
+            assert(output.flush(scene.ui, 100) == brick::Status::ok);
+            assert(output.wait_for_buffer(100) == brick::Status::ok);
+            drawn += display.presents.size() - presents;
+            assert(display.frames[held] == kept);
+        }
+        assert(drawn == (count == 1 ? 0U : count - 1U) && !scene.ui.dirty().empty());
+        output.release();
+        assert(output.flush(scene.ui, 100) == brick::Status::ok && scene.ui.dirty().empty());
+        assert(display.frames[count == 1 ? 0 : display.presents.back()] == reference(scene.ui).pixels);
+    }
     // Through a band: copied by the display's engine, or by the CPU.
     for (const bool engine : { false, true })
     {

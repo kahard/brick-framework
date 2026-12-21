@@ -33,6 +33,7 @@ Status Esp8266UdpSocket::open(std::uint16_t port)
     pcb_ = udp_new();
     if (pcb_ == nullptr)
         return Status::no_memory;
+    ip_set_option(pcb_, SOF_BROADCAST);  // needed only when lwIP checks it (IP_SOF_BROADCAST)
     if (const err_t error = udp_bind(pcb_, IP_ADDR_ANY, port); error != ERR_OK)
     {
         udp_remove(pcb_);
